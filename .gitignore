@@ -46,3 +46,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Gestura: data, model, dan kredensial lokal
+/data/
+*.tflite
+*.task
+google-services.json
+firebase_options.dart

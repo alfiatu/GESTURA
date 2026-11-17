@@ -1,4 +1,4 @@
-package com.example.gestura
+package com.gestura.app
 
 import io.flutter.embedding.android.FlutterActivity
 
