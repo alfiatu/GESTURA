@@ -1,20 +1,21 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:mediapipeline_flutter/mediapipeline_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_config.dart';
+import '../core/recognition/sign_classifier.dart';
+import '../core/vision/camera_geometry.dart';
+import '../core/vision/hand_landmark_service.dart';
 import '../data_store.dart';
 import '../models.dart';
 import '../theme.dart';
 
-/// Real-time hand landmark detection + user-trained nearest-neighbour alphabet.
-/// Important: MediaPipe detects landmarks; it does NOT ship a BISINDO/A-Z model.
-/// Users must collect samples for each letter before that letter can be predicted.
+/// Layar penerjemah abjad waktu-nyata.
+///
+/// Alurnya: kamera → MediaPipe Hand Landmarker (titik tangan saja) →
+/// [SignClassifier] lokal. MediaPipe **tidak** menyediakan model BISINDO; huruf
+/// baru bisa ditebak setelah pengguna mengumpulkan contoh untuk huruf itu.
 class CameraScreen extends StatefulWidget {
   const CameraScreen({super.key});
 
@@ -24,21 +25,46 @@ class CameraScreen extends StatefulWidget {
 
 class _CameraScreenState extends State<CameraScreen>
     with WidgetsBindingObserver {
+  static const _letters = [
+    'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', //
+    'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+  ];
+
+  /// Jumlah frame berturut-turut dengan huruf sama sebelum dicatat ke riwayat.
+  static const _stableFrames = 3;
+
+  /// Jeda minimal antar-entri riwayat agar tidak membanjiri daftar.
+  static const _historyCooldown = Duration(seconds: 3);
+
+  /// Batas laju pembaruan UI; deteksi bisa datang lebih cepat dari 60 fps.
+  static const _uiInterval = Duration(milliseconds: 80);
+
+  HandLandmarkService _service = HandLandmarkService();
+  final SignClassifier _classifier = LocalSampleClassifier();
+
   CameraController? _camera;
   CameraDescription? _selectedCamera;
+  List<CameraDescription> _cameras = const [];
+
+  StreamSubscription<HandDetection>? _detectionSub;
+  StreamSubscription<Object>? _errorSub;
+
   bool _initializing = true;
-  bool _processing = false;
-  bool _modelReady = false;
   String? _error;
   String _selectedLetter = 'A';
-  String? _prediction;
-  double? _distance;
-  List<double>? _latestFeatures;
-  DateTime _lastProcessed = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Ukuran frame stream dalam tata letak sensor (landscape).
+  Size? _frameSize;
+  int _rotationDegrees = 0;
+
+  HandDetection? _detection;
+  SignPrediction? _prediction;
+
+  String? _stableLabel;
+  int _stableCount = 0;
+  bool _savedForRun = false;
   DateTime _lastHistoryAt = DateTime.fromMillisecondsSinceEpoch(0);
-  Map<String, List<List<double>>> _samples = {};
-  static const _storageKey = 'bisindo_alphabet_landmark_samples_v1';
-  static final List<String> _letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  DateTime _lastUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -49,193 +75,169 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _start() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(_storageKey);
-      if (saved != null) {
-        final decoded = jsonDecode(saved) as Map<String, dynamic>;
-        _samples = decoded.map(
-          (key, value) => MapEntry(
-            key,
-            (value as List)
-                .map(
-                  (row) =>
-                      (row as List).map((v) => (v as num).toDouble()).toList(),
-                )
-                .toList(),
-          ),
-        );
-      }
-      await MediapipelineFlutter.initializeHandLandmarker(
-        maxHands: 1,
-        minHandDetectionConfidence: 0.55,
-        minHandPresenceConfidence: 0.55,
-        minTrackingConfidence: 0.55,
-      );
-      _modelReady = true;
+      await _classifier.load();
+      await _service.start();
+      _detectionSub = _service.detections.listen(_onDetection);
+      _errorSub = _service.errors.listen(_onServiceError);
+
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
         throw Exception('Kamera tidak ditemukan pada perangkat ini.');
       }
+      _cameras = cameras;
       _selectedCamera = cameras.firstWhere(
         (camera) => camera.lensDirection == CameraLensDirection.front,
         orElse: () => cameras.first,
       );
       await _openCamera(_selectedCamera!);
-      if (mounted) {
-        setState(() => _initializing = false);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'Gagal membuka kamera/AI: $e';
-          _initializing = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() => _initializing = false);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal membuka kamera/deteksi tangan: $error';
+        _initializing = false;
+      });
     }
   }
 
+  /// Membuka (atau membuka ulang) kamera dan mulai mengirim frame ke service.
   Future<void> _openCamera(CameraDescription description) async {
-    final old = _camera;
-    if (old != null) {
-      if (old.value.isStreamingImages) await old.stopImageStream();
-      await old.dispose();
+    final previous = _camera;
+    _camera = null;
+    _frameSize = null;
+    _detection = null;
+    _prediction = null;
+    if (previous != null) {
+      if (previous.value.isStreamingImages) {
+        await previous.stopImageStream();
+      }
+      await previous.dispose();
     }
+
     final controller = CameraController(
       description,
       ResolutionPreset.medium,
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.yuv420,
     );
-    _camera = controller;
     await controller.initialize();
-    if (!mounted) return;
+    if (!mounted) {
+      await controller.dispose();
+      return;
+    }
+    _camera = controller;
     await controller.startImageStream(_onFrame);
+    if (mounted) setState(() {});
+  }
+
+  /// Dipanggil untuk setiap frame kamera. Sengaja tidak `async`: konversi YUV
+  /// dan antrean frame ditangani service, jadi callback ini harus kembali cepat.
+  void _onFrame(CameraImage image) {
+    final camera = _camera;
+    if (camera == null || !camera.value.isInitialized) return;
+    if (!_service.isReady) return;
+
+    _frameSize ??= Size(image.width.toDouble(), image.height.toDouble());
+
+    final description = camera.description;
+    final rotation = uprightRotationDegrees(
+      width: image.width,
+      height: image.height,
+      sensorOrientation: description.sensorOrientation,
+      isFrontCamera: description.lensDirection == CameraLensDirection.front,
+      deviceOrientation: camera.value.deviceOrientation,
+    );
+    _rotationDegrees = rotation;
+    _service.submit(image, rotationDegrees: rotation);
+  }
+
+  void _onDetection(HandDetection detection) {
+    final prediction = detection.hasHand
+        ? _classifier.classify(detection.landmarks)
+        : null;
+    _trackStability(prediction);
+
+    _detection = detection;
+    _prediction = prediction;
+
+    final now = DateTime.now();
+    if (now.difference(_lastUiUpdate) < _uiInterval) return;
+    _lastUiUpdate = now;
+    if (!mounted) return;
     setState(() {});
   }
 
-  Future<void> _onFrame(CameraImage image) async {
-    final camera = _camera;
-    if (!_modelReady || camera == null || _processing || !mounted) return;
+  /// Mencatat huruf ke riwayat hanya setelah beberapa frame stabil, supaya
+  /// satu gestur tidak menghasilkan puluhan entri.
+  void _trackStability(SignPrediction? prediction) {
+    if (prediction == null) {
+      _stableLabel = null;
+      _stableCount = 0;
+      _savedForRun = false;
+      return;
+    }
+    if (prediction.label == _stableLabel) {
+      _stableCount++;
+    } else {
+      _stableLabel = prediction.label;
+      _stableCount = 1;
+      _savedForRun = false;
+    }
+    if (_stableCount < _stableFrames || _savedForRun) return;
+
     final now = DateTime.now();
-    if (now.difference(_lastProcessed).inMilliseconds < 180) return;
-    _lastProcessed = now;
-    _processing = true;
-    try {
-      final result = await MediapipelineFlutter.detectCameraImage(
-        image: image,
-        rotationDegrees: camera.description.sensorOrientation,
-      );
-      if (!mounted) return;
-      if (!result.hasHand || result.hands.isEmpty) {
-        setState(() {
-          _latestFeatures = null;
-          _prediction = null;
-          _distance = null;
-        });
-        return;
-      }
-      final hand = result.hands.first;
-      if (hand.landmarks.length != 21) return;
-      final features = _normalizeLandmarks(
-        hand.landmarks.map((p) => [p.x, p.y, p.z]).toList(),
-      );
-      final match = _classify(features);
-      setState(() {
-        _latestFeatures = features;
-        _prediction = match?.$1;
-        _distance = match?.$2;
-      });
-      // Add history only when the same letter is currently predicted and enough time passed.
-      if (match != null && now.difference(_lastHistoryAt).inSeconds >= 3) {
-        _lastHistoryAt = now;
-        final distance = match.$2;
-        final estimatedSimilarity = (100 * (1 - distance / 0.35))
-            .clamp(0, 99)
-            .round();
-        AppData.instance.addHistory(
-          RecognitionResult(
-            word: 'HURUF ${match.$1}',
-            confidence: estimatedSimilarity,
-            alternatives: const [],
-            time: now,
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('Hand landmark error: $e');
-    } finally {
-      _processing = false;
-    }
+    if (now.difference(_lastHistoryAt) < _historyCooldown) return;
+    _savedForRun = true;
+    _lastHistoryAt = now;
+    AppData.instance.addHistory(
+      RecognitionResult(
+        word: 'HURUF ${prediction.label}',
+        confidence: prediction.confidence,
+        alternatives: const [],
+        time: now,
+      ),
+    );
   }
 
-  /// Normalize coordinates relative to wrist and palm scale, reducing sensitivity
-  /// to hand position and distance from camera. Returns 63 values (21 x 3).
-  List<double> _normalizeLandmarks(List<List<double>> points) {
-    final wrist = points[0];
-    final middleMcp = points[9];
-    final dx = middleMcp[0] - wrist[0];
-    final dy = middleMcp[1] - wrist[1];
-    final dz = middleMcp[2] - wrist[2];
-    final scale = math.max(0.0001, math.sqrt(dx * dx + dy * dy + dz * dz));
-    return points
-        .expand(
-          (p) => [
-            (p[0] - wrist[0]) / scale,
-            (p[1] - wrist[1]) / scale,
-            (p[2] - wrist[2]) / scale,
-          ],
-        )
-        .toList();
+  void _onServiceError(Object error) {
+    if (!mounted) return;
+    setState(() => _error = 'Deteksi tangan berhenti: $error');
   }
 
-  /// Nearest sample matching. This is a simple on-device baseline classifier,
-  /// not a pretrained BISINDO model. Collect multiple samples per letter first.
-  (String, double)? _classify(List<double> features) {
-    String? bestLetter;
-    double bestDistance = double.infinity;
-    for (final entry in _samples.entries) {
-      for (final sample in entry.value) {
-        if (sample.length != features.length) continue;
-        var sum = 0.0;
-        for (var i = 0; i < features.length; i++) {
-          final delta = features[i] - sample[i];
-          sum += delta * delta;
-        }
-        final distance = math.sqrt(sum / features.length);
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          bestLetter = entry.key;
-        }
-      }
-    }
-    // Reject uncertain matches rather than inventing a letter.
-    if (bestLetter == null || bestDistance > 0.22) return null;
-    return (bestLetter, bestDistance);
-  }
-
-  Future<void> _saveSamples() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_storageKey, jsonEncode(_samples));
+  Future<void> _retry() async {
+    setState(() {
+      _error = null;
+      _initializing = true;
+      _detection = null;
+      _prediction = null;
+    });
+    await _detectionSub?.cancel();
+    await _errorSub?.cancel();
+    _detectionSub = null;
+    _errorSub = null;
+    await _service.dispose();
+    _service = HandLandmarkService();
+    await _start();
   }
 
   Future<void> _addSample() async {
-    final features = _latestFeatures;
-    if (features == null) {
+    final landmarks = _detection?.landmarks;
+    if (landmarks == null || landmarks.length != 21) {
       _show('Belum ada tangan terdeteksi. Posisikan tangan di depan kamera.');
       return;
     }
-    setState(() {
-      _samples.putIfAbsent(_selectedLetter, () => []);
-      _samples[_selectedLetter]!.add(features);
-    });
-    await _saveSamples();
+    await _classifier.addSample(_selectedLetter, landmarks);
+    if (!mounted) return;
+    setState(() {});
     _show(
-      'Sampel huruf $_selectedLetter tersimpan (${_samples[_selectedLetter]!.length} sampel).',
+      'Sampel huruf $_selectedLetter tersimpan '
+      '(${_classifier.sampleCounts[_selectedLetter] ?? 0} sampel).',
     );
   }
 
   Future<void> _clearSamples() async {
-    final confirm = await showDialog<bool>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Hapus data latihan?'),
@@ -254,38 +256,36 @@ class _CameraScreenState extends State<CameraScreen>
         ],
       ),
     );
-    if (confirm == true) {
-      setState(() => _samples = {});
-      await _saveSamples();
-      _show('Data latihan dihapus.');
-    }
+    if (confirmed != true) return;
+    await _classifier.clearSamples();
+    if (!mounted) return;
+    setState(() {});
+    _show('Data latihan dihapus.');
   }
 
   Future<void> _switchCamera() async {
-    final cameras = await availableCameras();
-    if (cameras.length < 2) {
+    if (_cameras.length < 2) {
       _show('Perangkat hanya memiliki satu kamera.');
       return;
     }
-    final current = _selectedCamera!;
-    final next = cameras.firstWhere(
-      (c) => c.lensDirection != current.lensDirection,
-      orElse: () => cameras.first,
+    final current = _selectedCamera;
+    if (current == null) return;
+    final next = _cameras.firstWhere(
+      (camera) => camera.lensDirection != current.lensDirection,
+      orElse: () => _cameras.first,
     );
     try {
       setState(() => _initializing = true);
       await _openCamera(next);
       _selectedCamera = next;
-      if (mounted) {
-        setState(() => _initializing = false);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'Tidak bisa mengganti kamera: $e';
-          _initializing = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() => _initializing = false);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Tidak bisa mengganti kamera: $error';
+        _initializing = false;
+      });
     }
   }
 
@@ -298,17 +298,22 @@ class _CameraScreenState extends State<CameraScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final camera = _camera;
-    if (camera == null || !camera.value.isInitialized) return;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
-      camera.dispose();
+      final camera = _camera;
       _camera = null;
-    } else if (state == AppLifecycleState.resumed && _selectedCamera != null) {
-      _openCamera(_selectedCamera!).catchError((e) {
-        if (mounted) {
-          setState(() => _error = 'Kamera gagal aktif kembali: $e');
+      if (camera != null) {
+        if (camera.value.isStreamingImages) {
+          camera.stopImageStream();
         }
+        camera.dispose();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      final description = _selectedCamera;
+      if (description == null) return;
+      _openCamera(description).catchError((Object error) {
+        if (!mounted) return;
+        setState(() => _error = 'Kamera gagal aktif kembali: $error');
       });
     }
   }
@@ -316,22 +321,20 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _detectionSub?.cancel();
+    _errorSub?.cancel();
     final camera = _camera;
+    _camera = null;
     if (camera != null) {
       if (camera.value.isStreamingImages) camera.stopImageStream();
       camera.dispose();
     }
-    if (_modelReady) MediapipelineFlutter.closeHandLandmarker();
+    _service.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final camera = _camera;
-    final totalSamples = _samples.values.fold<int>(
-      0,
-      (sum, list) => sum + list.length,
-    );
     return Scaffold(
       backgroundColor: AppColors.cameraBg,
       appBar: AppBar(
@@ -351,232 +354,475 @@ class _CameraScreenState extends State<CameraScreen>
                 child: CircularProgressIndicator(color: AppColors.orange),
               )
             : _error != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    _error!,
-                    style: const TextStyle(color: Colors.white),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              )
+            ? _CameraError(message: _error!, onRetry: _retry)
             : Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.circle,
-                          color: Colors.greenAccent,
-                          size: 10,
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Kamera aktif · deteksi tangan MediaPipe',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        if (AppConfig.demoMode) ...[
-                          Container(
-                            margin: const EdgeInsets.only(right: 10),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.orange,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Text(
-                              'MODE DEMO',
-                              style: TextStyle(
-                                color: AppColors.tealDark,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ),
-                        ],
-                        Text(
-                          '$totalSamples sampel',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
+                  _StatusBar(
+                    fps: _service.fps,
+                    dropped: _service.droppedFrames,
+                    sampleCount: _classifier.totalSamples,
                   ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (camera != null && camera.value.isInitialized)
-                              CameraPreview(camera)
-                            else
-                              const ColoredBox(color: Colors.black),
-                            IgnorePointer(
-                              child: CustomPaint(painter: _CornerPainter()),
-                            ),
-                            Positioned(
-                              left: 12,
-                              right: 12,
-                              bottom: 12,
-                              child: Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.72),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'PREDIKSI ABJAD',
-                                      style: TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 10,
-                                        letterSpacing: 1.2,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _prediction ??
-                                          (_latestFeatures == null
-                                              ? 'Tangan belum terdeteksi'
-                                              : 'Belum yakin'),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    if (_distance != null)
-                                      Text(
-                                        'Jarak model: ${_distance!.toStringAsFixed(3)} · lebih kecil biasanya lebih mirip',
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Latih huruf pada perangkat ini',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                initialValue: _selectedLetter,
-                                dropdownColor: AppColors.cameraSurface,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Huruf sampel',
-                                  filled: true,
-                                  fillColor: Color(0xFF26383D),
-                                  border: OutlineInputBorder(),
-                                ),
-                                items: _letters
-                                    .map(
-                                      (letter) => DropdownMenuItem(
-                                        value: letter,
-                                        child: Text(
-                                          '$letter  ·  ${_samples[letter]?.length ?? 0} sampel',
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (value) {
-                                  if (value != null) {
-                                    setState(() => _selectedLetter = value);
-                                  }
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                              onPressed: _addSample,
-                              icon: const Icon(Icons.add),
-                              label: const Text('Simpan sampel'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Kumpulkan beberapa contoh untuk setiap huruf, dengan sudut dan pencahayaan bervariasi. Prediksi belum tersedia untuk huruf yang belum dilatih.',
-                          style: TextStyle(color: Colors.white70, fontSize: 11),
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: _clearSamples,
-                            icon: const Icon(Icons.delete_outline, size: 16),
-                            label: const Text('Hapus semua sampel'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  Expanded(child: _buildPreview()),
+                  _buildTrainingPanel(),
                 ],
               ),
       ),
     );
   }
+
+  Widget _buildPreview() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final camera = _camera;
+            if (camera == null || !camera.value.isInitialized) {
+              return const ColoredBox(color: Colors.black);
+            }
+            final frameSize =
+                _frameSize ??
+                camera.value.previewSize ??
+                const Size(640, 480);
+            final transform = PreviewTransform.fit(
+              frameSize: frameSize,
+              rotationDegrees: _rotationDegrees,
+              viewSize: Size(constraints.maxWidth, constraints.maxHeight),
+              mirror: previewIsMirrored(
+                isFrontCamera:
+                    camera.description.lensDirection ==
+                    CameraLensDirection.front,
+              ),
+            );
+
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                // Ukuran anak mengikuti frame yang diputar tegak, lalu
+                // di-cover-fit; transform overlay memakai skala yang sama.
+                FittedBox(
+                  fit: BoxFit.cover,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: transform.uprightSize.width,
+                    height: transform.uprightSize.height,
+                    child: CameraPreview(camera),
+                  ),
+                ),
+                IgnorePointer(
+                  child: CustomPaint(
+                    painter: _SkeletonPainter(
+                      landmarks: _detection?.landmarks,
+                      transform: transform,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: _HandBadge(detection: _detection),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: _PredictionCard(
+                    prediction: _prediction,
+                    detection: _detection,
+                    hasSamples: _classifier.isReady,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTrainingPanel() {
+    final counts = _classifier.sampleCounts;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Latih huruf pada perangkat ini',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _selectedLetter,
+                  isExpanded: true,
+                  dropdownColor: AppColors.cameraSurface,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Huruf sampel',
+                    filled: true,
+                    fillColor: Color(0xFF26383D),
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _letters
+                      .map(
+                        (letter) => DropdownMenuItem(
+                          value: letter,
+                          child: Text('$letter  ·  ${counts[letter] ?? 0} sampel'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _selectedLetter = value);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: _addSample,
+                icon: const Icon(Icons.add),
+                label: const Text('Simpan'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Kumpulkan beberapa contoh untuk setiap huruf, dengan sudut dan '
+            'pencahayaan bervariasi. Prediksi belum tersedia untuk huruf yang '
+            'belum dilatih.',
+            style: TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _classifier.totalSamples == 0 ? null : _clearSamples,
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: const Text('Hapus semua sampel'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _CornerPainter extends CustomPainter {
+/// Baris status di atas pratinjau: indikator aktif, FPS, badge demo.
+class _StatusBar extends StatelessWidget {
+  const _StatusBar({
+    required this.fps,
+    required this.dropped,
+    required this.sampleCount,
+  });
+
+  final double fps;
+  final int dropped;
+  final int sampleCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Row(
+        children: [
+          const Icon(Icons.circle, color: Colors.greenAccent, size: 10),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Kamera aktif · MediaPipe Hand Landmarker',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (AppConfig.demoMode) ...[
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.orange,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text(
+                'MODE DEMO',
+                style: TextStyle(
+                  color: AppColors.tealDark,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+          ],
+          Tooltip(
+            message: dropped > 0
+                ? '$dropped frame dilewati karena pemrosesan belum selesai'
+                : 'Tidak ada frame yang dilewati',
+            child: Text(
+              '${fps.toStringAsFixed(1)} fps',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 11,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '$sampleCount sampel',
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Label kecil di sudut pratinjau: ada tangan atau tidak.
+class _HandBadge extends StatelessWidget {
+  const _HandBadge({required this.detection});
+
+  final HandDetection? detection;
+
+  @override
+  Widget build(BuildContext context) {
+    final detection = this.detection;
+    final hasHand = detection?.hasHand ?? false;
+    final side = detection?.handedness ?? '';
+    final text = hasHand
+        ? 'Tangan terdeteksi${side.isEmpty ? '' : ' · $side'}'
+        : 'Mencari tangan…';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            hasHand ? Icons.pan_tool_alt_rounded : Icons.search_rounded,
+            size: 13,
+            color: hasHand ? Colors.greenAccent : Colors.white70,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: const TextStyle(color: Colors.white, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu prediksi huruf di bawah pratinjau.
+class _PredictionCard extends StatelessWidget {
+  const _PredictionCard({
+    required this.prediction,
+    required this.detection,
+    required this.hasSamples,
+  });
+
+  final SignPrediction? prediction;
+  final HandDetection? detection;
+  final bool hasSamples;
+
+  @override
+  Widget build(BuildContext context) {
+    final prediction = this.prediction;
+    final hasHand = detection?.hasHand ?? false;
+    final String headline;
+    if (prediction != null) {
+      headline = prediction.label;
+    } else if (!hasHand) {
+      headline = 'Tangan belum terdeteksi';
+    } else if (!hasSamples) {
+      headline = 'Belum ada sampel';
+    } else {
+      headline = 'Belum yakin';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'PREDIKSI ABJAD',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 10,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  headline,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: prediction != null ? 30 : 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (prediction != null)
+                Text(
+                  '${prediction.confidence}% mirip',
+                  style: const TextStyle(
+                    color: AppColors.orange,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+          if (prediction != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: prediction.confidence / 100,
+                minHeight: 6,
+                backgroundColor: Colors.white24,
+                valueColor: const AlwaysStoppedAnimation(AppColors.orange),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Jarak fitur ${prediction.distance.toStringAsFixed(3)} · '
+              'kemiripan dengan sampel, bukan akurasi model',
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
+          ] else if (hasHand) ...[
+            const SizedBox(height: 4),
+            Text(
+              hasSamples
+                  ? 'Coba dekatkan tangan dan tahan posisi huruf sebentar.'
+                  : 'Kumpulkan sampel huruf di panel bawah terlebih dahulu.',
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CameraError extends StatelessWidget {
+  const _CameraError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.videocam_off_rounded,
+              color: Colors.white54,
+              size: 44,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              style: const TextStyle(color: Colors.white),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Menggambar rangka 21 titik tangan di atas pratinjau.
+class _SkeletonPainter extends CustomPainter {
+  const _SkeletonPainter({required this.landmarks, required this.transform});
+
+  final List<HandLandmark>? landmarks;
+  final PreviewTransform transform;
+
+  /// Sambungan tulang standar MediaPipe Hands (0 = pergelangan).
+  static const _connections = <(int, int)>[
+    (0, 1), (1, 2), (2, 3), (3, 4), // jempol
+    (0, 5), (5, 6), (6, 7), (7, 8), // telunjuk
+    (5, 9), (9, 10), (10, 11), (11, 12), // tengah
+    (9, 13), (13, 14), (14, 15), (15, 16), // manis
+    (13, 17), (17, 18), (18, 19), (19, 20), // kelingking
+    (0, 17), // pangkal telapak
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
+    final points = landmarks;
+    if (points == null || points.length != 21) return;
+
+    final mapped = points
+        .map((point) => transform.map(point.x, point.y))
+        .toList(growable: false);
+
+    final halo = Paint()
+      ..color = Colors.black.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
+    final bone = Paint()
       ..color = AppColors.orange
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
-    const len = 30.0;
-    final w = size.width;
-    final h = size.height;
-    canvas.drawLine(const Offset(0, 0), const Offset(len, 0), paint);
-    canvas.drawLine(const Offset(0, 0), const Offset(0, len), paint);
-    canvas.drawLine(Offset(w, 0), Offset(w - len, 0), paint);
-    canvas.drawLine(Offset(w, 0), Offset(w, len), paint);
-    canvas.drawLine(Offset(0, h), Offset(len, h), paint);
-    canvas.drawLine(Offset(0, h), Offset(0, h - len), paint);
-    canvas.drawLine(Offset(w, h), Offset(w - len, h), paint);
-    canvas.drawLine(Offset(w, h), Offset(w, h - len), paint);
+
+    for (final (from, to) in _connections) {
+      canvas
+        ..drawLine(mapped[from], mapped[to], halo)
+        ..drawLine(mapped[from], mapped[to], bone);
+    }
+
+    final jointFill = Paint()..color = Colors.white;
+    final jointRing = Paint()
+      ..color = AppColors.teal
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final point in mapped) {
+      canvas
+        ..drawCircle(point, 4.5, jointFill)
+        ..drawCircle(point, 4.5, jointRing);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SkeletonPainter oldDelegate) =>
+      !identical(oldDelegate.landmarks, landmarks) ||
+      oldDelegate.transform != transform;
 }

@@ -48,8 +48,9 @@ app.*.map.json
 .widget_preview/
 
 # Gestura: data, model, dan kredensial lokal
+# Model MediaPipe di assets/mediapipe/ sengaja TIDAK diabaikan: bundler
+# memverifikasi SHA-256-nya, dan menyimpannya membuat build bisa diulang
+# tanpa unduhan ulang.
 /data/
-*.tflite
-*.task
 google-services.json
 firebase_options.dart
