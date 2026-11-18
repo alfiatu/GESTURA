@@ -148,6 +148,39 @@ class CategoryPill extends StatelessWidget {
   }
 }
 
+/// Pil label kecil dengan warna yang bisa diatur.
+class TagPill extends StatelessWidget {
+  const TagPill(
+    this.label, {
+    super.key,
+    this.foreground = Colors.white,
+    this.background = AppColors.teal,
+  });
+
+  final String label;
+  final Color foreground;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: foreground,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 /// Lingkaran logo Gestura.
 class LogoBadge extends StatelessWidget {
   const LogoBadge({

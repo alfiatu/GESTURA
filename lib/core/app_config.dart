@@ -16,5 +16,14 @@ class AppConfig {
   /// hilang dari layar kamera.
   static const demoMode = true;
 
+  /// Akun admin bawaan untuk pengembangan.
+  ///
+  /// Hanya dibuat saat [demoMode] bernilai `true`, hanya hidup di memori, dan
+  /// **wajib dihapus pada Langkah 4** ketika peran admin diambil dari Firestore
+  /// setelah login Firebase. Kredensial ini tidak pernah dikirim ke jaringan.
+  static const demoAdminEmail = 'admin@gestura.local';
+  static const demoAdminPassword = 'gestura-admin';
+  static const demoAdminName = 'Administrator Gestura';
+
   static const developerLine = 'UIN Maulana Malik Ibrahim Malang';
 }

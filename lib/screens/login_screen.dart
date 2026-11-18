@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_config.dart';
 import '../core/auth/auth_repository.dart';
 import '../core/auth/auth_service.dart';
 import '../theme.dart';
@@ -150,6 +151,16 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               child: const Text('Belum punya akun? Daftar'),
             ),
+            if (AppConfig.demoMode) ...[
+              const SizedBox(height: 16),
+              _DemoAdminHint(
+                onFill: () => setState(() {
+                  _email.text = AppConfig.demoAdminEmail;
+                  _password.text = AppConfig.demoAdminPassword;
+                  _error = null;
+                }),
+              ),
+            ],
             const SizedBox(height: 8),
             const Center(
               child: Text(
@@ -160,6 +171,69 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Petunjuk akun admin contoh. Hanya tampil selama [AppConfig.demoMode] dan
+/// dihapus bersama akunnya pada Langkah 4.
+class _DemoAdminHint extends StatelessWidget {
+  const _DemoAdminHint({required this.onFill});
+
+  final VoidCallback onFill;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF6D6A8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.admin_panel_settings_outlined,
+                size: 16,
+                color: Color(0xFFB4741C),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'Akun admin demo',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF7A4E10),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '${AppConfig.demoAdminEmail} · ${AppConfig.demoAdminPassword}',
+            style: TextStyle(fontSize: 12, color: Color(0xFF7A4E10)),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onFill,
+              icon: const Icon(Icons.content_paste_rounded, size: 15),
+              label: const Text('Isi otomatis'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFB4741C),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

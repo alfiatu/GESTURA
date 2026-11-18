@@ -5,9 +5,9 @@ import '../core/auth/auth_service.dart';
 import '../core/auth/auth_user.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'admin_screen.dart';
 import 'favorites_screen.dart';
 import 'login_screen.dart';
-import 'manage_words_screen.dart';
 import 'register_screen.dart';
 
 /// Profil pengguna aktif: tamu, member, atau admin.
@@ -95,42 +95,22 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 const _SectionLabel('Panel Admin'),
                 AppCard(
-                  child: Column(
-                    children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(
-                          Icons.menu_book_rounded,
-                          color: AppColors.teal,
-                        ),
-                        title: const Text('Kelola kosakata'),
-                        subtitle: const Text(
-                          'Tambah, ubah, dan hapus entri kamus',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const ManageWordsScreen(),
-                          ),
-                        ),
-                      ),
-                      const Divider(height: 1, color: AppColors.border),
-                      const ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          Icons.group_outlined,
-                          color: AppColors.muted,
-                        ),
-                        title: Text('Kelola pengguna'),
-                        subtitle: Text(
-                          'Tersedia setelah Firebase terhubung',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        enabled: false,
-                      ),
-                    ],
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.admin_panel_settings_rounded,
+                      color: AppColors.teal,
+                    ),
+                    title: const Text('Buka Panel Admin'),
+                    subtitle: const Text(
+                      'Kelola kosakata, pengguna, dan status sistem',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AdminScreen()),
+                    ),
                   ),
                 ),
               ],

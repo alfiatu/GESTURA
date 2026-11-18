@@ -2,27 +2,52 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../app_config.dart';
 import 'auth_repository.dart';
 import 'auth_user.dart';
+import 'user_directory.dart';
 
 /// Implementasi autentikasi sementara untuk pengembangan (Langkah 1–3).
 ///
 /// Data akun hanya hidup di memori: hilang saat aplikasi ditutup. Ini
-/// disengaja agar tidak ada kredensial atau basis pengguna palsu yang
-/// terbawa ke produksi. Pada Langkah 4 kelas ini diganti
-/// `FirebaseAuthRepository` tanpa mengubah layar.
+/// disengaja agar tidak ada basis pengguna palsu yang terbawa ke produksi.
+/// Pada Langkah 4 kelas ini diganti `FirebaseAuthRepository` tanpa mengubah
+/// layar.
 ///
 /// Kata sandi tetap tidak disimpan mentah: yang disimpan hanya hash
 /// SHA-256 dengan salt acak dan iterasi.
-class LocalAuthRepository extends AuthRepository {
-  LocalAuthRepository._();
+///
+/// Saat [AppConfig.demoMode] aktif, satu akun admin contoh dibuat agar panel
+/// admin bisa dicoba. Akun itu hanya ada di memori dan harus dihapus ketika
+/// Firebase terpasang.
+class LocalAuthRepository extends AuthRepository implements UserDirectory {
+  LocalAuthRepository._() {
+    if (AppConfig.demoMode) {
+      final account = _LocalAccount.create(
+        id: 'local-admin',
+        name: AppConfig.demoAdminName,
+        email: AppConfig.demoAdminEmail,
+        password: AppConfig.demoAdminPassword,
+        iterations: _iterations,
+        role: UserRole.admin,
+      );
+      _accounts[account.user.email] = account;
+    }
+  }
+
+  /// Instance bersih untuk pengujian, tanpa menyentuh singleton aplikasi.
+  @visibleForTesting
+  factory LocalAuthRepository.forTesting() = LocalAuthRepository._;
 
   static final LocalAuthRepository instance = LocalAuthRepository._();
 
   static const _iterations = 10000;
 
   final Map<String, _LocalAccount> _accounts = {};
+
+  int _nextAccountId = 1;
 
   AuthUser _current = AuthUser.guest;
 
@@ -65,11 +90,12 @@ class LocalAuthRepository extends AuthRepository {
     }
 
     final account = _LocalAccount.create(
-      id: 'local-${_accounts.length + 1}',
+      id: 'local-${_nextAccountId++}',
       name: name.trim(),
       email: key,
       password: password,
       iterations: _iterations,
+      role: UserRole.member,
     );
     _accounts[key] = account;
     _current = account.user;
@@ -81,6 +107,68 @@ class LocalAuthRepository extends AuthRepository {
   Future<void> signOut() async {
     _current = AuthUser.guest;
     notifyListeners();
+  }
+
+  // ---- UserDirectory ----
+
+  @override
+  List<AuthUser> get users {
+    final list = _accounts.values.map((account) => account.user).toList();
+    list.sort((a, b) {
+      // Admin lebih dulu, lalu nama.
+      final byRole = b.role.index.compareTo(a.role.index);
+      if (byRole != 0) return byRole;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return List.unmodifiable(list);
+  }
+
+  @override
+  Future<void> updateRole(String userId, UserRole role) async {
+    final key = _keyFor(userId);
+    if (key == null) {
+      throw const AuthException('Pengguna tidak ditemukan.');
+    }
+    final account = _accounts[key]!;
+    if (account.user.role == role) return;
+    if (account.user.role == UserRole.admin && _adminCount <= 1) {
+      throw const AuthException(
+        'Tidak bisa menurunkan admin terakhir. Jadikan pengguna lain admin dulu.',
+      );
+    }
+    final updated = account.withUser(account.user.copyWith(role: role));
+    _accounts[key] = updated;
+    if (_current.id == userId) _current = updated.user;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> removeUser(String userId) async {
+    if (_current.id == userId) {
+      throw const AuthException(
+        'Tidak bisa menghapus akun yang sedang dipakai. Keluar dulu.',
+      );
+    }
+    final key = _keyFor(userId);
+    if (key == null) {
+      throw const AuthException('Pengguna tidak ditemukan.');
+    }
+    final account = _accounts[key]!;
+    if (account.user.role == UserRole.admin && _adminCount <= 1) {
+      throw const AuthException('Tidak bisa menghapus admin terakhir.');
+    }
+    _accounts.remove(key);
+    notifyListeners();
+  }
+
+  int get _adminCount =>
+      _accounts.values.where((a) => a.user.role == UserRole.admin).length;
+
+  String? _keyFor(String userId) {
+    for (final entry in _accounts.entries) {
+      if (entry.value.user.id == userId) return entry.key;
+    }
+    return null;
   }
 }
 
@@ -99,18 +187,14 @@ class _LocalAccount {
     required String email,
     required String password,
     required int iterations,
+    required UserRole role,
   }) {
     final random = Random.secure();
     final salt = base64Encode(
       List<int>.generate(16, (_) => random.nextInt(256)),
     );
     return _LocalAccount(
-      user: AuthUser(
-        id: id,
-        name: name,
-        email: email,
-        role: UserRole.member,
-      ),
+      user: AuthUser(id: id, name: name, email: email, role: role),
       salt: salt,
       passwordHash: _hash(password, salt, iterations),
       iterations: iterations,
@@ -121,6 +205,13 @@ class _LocalAccount {
   final String salt;
   final String passwordHash;
   final int iterations;
+
+  _LocalAccount withUser(AuthUser user) => _LocalAccount(
+    user: user,
+    salt: salt,
+    passwordHash: passwordHash,
+    iterations: iterations,
+  );
 
   bool matches(String password) =>
       _hash(password, salt, iterations) == passwordHash;
