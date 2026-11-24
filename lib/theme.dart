@@ -40,6 +40,9 @@ class AppColors {
   static const cameraBg = Color(0xFF0E1014);
   static const cameraSurface = Color(0xFF171A1F);
   static const cameraBorder = Color(0x1FFFFFFF); // putih 12%
+
+  /// Varian primer untuk konten di atas latar gelap (skeleton, bar).
+  static const primaryOnDark = Color(0xFF8B99FF);
 }
 
 /// Radius sudut. Satu nilai per jenis elemen, agar bentuk konsisten.

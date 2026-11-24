@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/app_config.dart';
 import '../core/recognition/sign_classifier.dart';
@@ -10,6 +11,7 @@ import '../core/vision/hand_landmark_service.dart';
 import '../data_store.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
 /// Layar penerjemah abjad waktu-nyata.
 ///
@@ -339,7 +341,16 @@ class _CameraScreenState extends State<CameraScreen>
       backgroundColor: AppColors.cameraBg,
       appBar: AppBar(
         backgroundColor: AppColors.cameraBg,
-        title: const Text('Penerjemah Abjad Real-time'),
+        foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        title: const Text('Penerjemah Abjad'),
+        titleTextStyle: const TextStyle(
+          fontFamily: AppText.fontFamily,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+          color: Colors.white,
+        ),
         actions: [
           IconButton(
             onPressed: _switchCamera,
@@ -351,7 +362,7 @@ class _CameraScreenState extends State<CameraScreen>
       body: SafeArea(
         child: _initializing
             ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accent),
+                child: CircularProgressIndicator(color: AppColors.primaryOnDark),
               )
             : _error != null
             ? _CameraError(message: _error!, onRetry: _retry)
@@ -372,9 +383,9 @@ class _CameraScreenState extends State<CameraScreen>
 
   Widget _buildPreview() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final camera = _camera;
@@ -443,19 +454,44 @@ class _CameraScreenState extends State<CameraScreen>
 
   Widget _buildTrainingPanel() {
     final counts = _classifier.sampleCounts;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.cameraSurface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: AppColors.cameraBorder),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Latih huruf pada perangkat ini',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              const Icon(
+                Icons.tune_rounded,
+                size: 14,
+                color: AppColors.primaryOnDark,
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Latih huruf pada perangkat ini',
+                  style: TextStyle(
+                    fontFamily: AppText.fontFamily,
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -463,21 +499,43 @@ class _CameraScreenState extends State<CameraScreen>
                   initialValue: _selectedLetter,
                   isExpanded: true,
                   dropdownColor: AppColors.cameraSurface,
+                  iconEnabledColor: AppColors.primaryOnDark,
                   style: const TextStyle(
+                    fontFamily: AppText.fontFamily,
                     color: Colors.white,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Huruf sampel',
+                    labelStyle: AppText.onDarkMuted,
                     filled: true,
-                    fillColor: Color(0xFF26383D),
-                    border: OutlineInputBorder(),
+                    fillColor: AppColors.cameraBg,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.chip),
+                      borderSide: const BorderSide(
+                        color: AppColors.cameraBorder,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.chip),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryOnDark,
+                        width: 1.4,
+                      ),
+                    ),
                   ),
                   items: _letters
                       .map(
                         (letter) => DropdownMenuItem(
                           value: letter,
-                          child: Text('$letter  ·  ${counts[letter] ?? 0} sampel'),
+                          child: Text(
+                            '$letter  ·  ${counts[letter] ?? 0} sampel',
+                          ),
                         ),
                       )
                       .toList(),
@@ -491,17 +549,17 @@ class _CameraScreenState extends State<CameraScreen>
               const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: _addSample,
-                icon: const Icon(Icons.add),
+                icon: const Icon(Icons.add, size: 18),
                 label: const Text('Simpan'),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           const Text(
             'Kumpulkan beberapa contoh untuk setiap huruf, dengan sudut dan '
             'pencahayaan bervariasi. Prediksi belum tersedia untuk huruf yang '
             'belum dilatih.',
-            style: TextStyle(color: Colors.white70, fontSize: 11),
+            style: AppText.onDarkMuted,
           ),
           Align(
             alignment: Alignment.centerRight,
@@ -509,6 +567,15 @@ class _CameraScreenState extends State<CameraScreen>
               onPressed: _classifier.totalSamples == 0 ? null : _clearSamples,
               icon: const Icon(Icons.delete_outline, size: 16),
               label: const Text('Hapus semua sampel'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primaryOnDark,
+                disabledForegroundColor: Colors.white24,
+                textStyle: const TextStyle(
+                  fontFamily: AppText.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ],
@@ -532,36 +599,26 @@ class _StatusBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
       child: Row(
         children: [
-          const Icon(Icons.circle, color: Colors.greenAccent, size: 10),
-          const SizedBox(width: 8),
+          const Icon(Icons.circle, color: AppColors.success, size: 8),
+          const SizedBox(width: 6),
           const Expanded(
             child: Text(
-              'Kamera aktif · MediaPipe Hand Landmarker',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
+              'Kamera aktif · MediaPipe',
+              style: AppText.onDarkMuted,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           if (AppConfig.demoMode) ...[
-            Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text(
-                'MODE DEMO',
-                style: TextStyle(
-                  color: AppColors.primaryDeep,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                ),
-              ),
-            ),
+            const TagPill.accent('MODE DEMO', icon: Icons.science_outlined),
+            const SizedBox(width: 8),
           ],
           Tooltip(
             message: dropped > 0
@@ -569,18 +626,13 @@ class _StatusBar extends StatelessWidget {
                 : 'Tidak ada frame yang dilewati',
             child: Text(
               '${fps.toStringAsFixed(1)} fps',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 11,
-                fontFeatures: [FontFeature.tabularFigures()],
+              style: AppText.onDarkMuted.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            '$sampleCount sampel',
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          ),
+          Text('$sampleCount sampel', style: AppText.onDarkMuted),
         ],
       ),
     );
@@ -603,10 +655,11 @@ class _HandBadge extends StatelessWidget {
         : 'Mencari tangan…';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.cameraBg.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        border: Border.all(color: AppColors.cameraBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -614,12 +667,17 @@ class _HandBadge extends StatelessWidget {
           Icon(
             hasHand ? Icons.pan_tool_alt_rounded : Icons.search_rounded,
             size: 13,
-            color: hasHand ? Colors.greenAccent : Colors.white70,
+            color: hasHand ? AppColors.success : AppColors.primaryOnDark,
           ),
           const SizedBox(width: 6),
           Text(
             text,
-            style: const TextStyle(color: Colors.white, fontSize: 11),
+            style: const TextStyle(
+              fontFamily: AppText.fontFamily,
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -655,33 +713,26 @@ class _PredictionCard extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.cameraBg.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: AppColors.cameraBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'PREDIKSI ABJAD',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 10,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 4),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
-                  headline,
+                  'PREDIKSI ABJAD',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: prediction != null ? 30 : 17,
+                    fontFamily: AppText.fontFamily,
+                    color: AppColors.primaryOnDark,
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
                   ),
                 ),
               ),
@@ -689,37 +740,52 @@ class _PredictionCard extends StatelessWidget {
                 Text(
                   '${prediction.confidence}% mirip',
                   style: const TextStyle(
-                    color: AppColors.accent,
-                    fontSize: 13,
+                    fontFamily: AppText.fontFamily,
+                    color: Colors.white,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
             ],
           ),
+          const SizedBox(height: 6),
+          Text(
+            headline,
+            style: TextStyle(
+              fontFamily: AppText.fontFamily,
+              color: Colors.white,
+              fontSize: prediction != null ? 34 : 16,
+              height: 1.1,
+              letterSpacing: -0.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           if (prediction != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: prediction.confidence / 100,
                 minHeight: 6,
                 backgroundColor: Colors.white24,
-                valueColor: const AlwaysStoppedAnimation(AppColors.accent),
+                valueColor: const AlwaysStoppedAnimation(
+                  AppColors.primaryOnDark,
+                ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'Jarak fitur ${prediction.distance.toStringAsFixed(3)} · '
               'kemiripan dengan sampel, bukan akurasi model',
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              style: AppText.onDarkMuted.copyWith(fontSize: 10),
             ),
           ] else if (hasHand) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               hasSamples
                   ? 'Coba dekatkan tangan dan tahan posisi huruf sebentar.'
                   : 'Kumpulkan sampel huruf di panel bawah terlebih dahulu.',
-              style: const TextStyle(color: Colors.white70, fontSize: 11),
+              style: AppText.onDarkMuted,
             ),
           ],
         ],
@@ -744,13 +810,18 @@ class _CameraError extends StatelessWidget {
           children: [
             const Icon(
               Icons.videocam_off_rounded,
-              color: Colors.white54,
+              color: AppColors.primaryOnDark,
               size: 44,
             ),
             const SizedBox(height: 12),
             Text(
               message,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(
+                fontFamily: AppText.fontFamily,
+                color: Colors.white,
+                fontSize: 13,
+                height: 1.5,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -758,6 +829,10 @@ class _CameraError extends StatelessWidget {
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Coba lagi'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: AppColors.cameraBorder),
+              ),
             ),
           ],
         ),
@@ -798,7 +873,7 @@ class _SkeletonPainter extends CustomPainter {
       ..strokeWidth = 7
       ..strokeCap = StrokeCap.round;
     final bone = Paint()
-      ..color = AppColors.accent
+      ..color = AppColors.primaryOnDark
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
@@ -811,7 +886,7 @@ class _SkeletonPainter extends CustomPainter {
 
     final jointFill = Paint()..color = Colors.white;
     final jointRing = Paint()
-      ..color = AppColors.primary
+      ..color = AppColors.primaryOnDark
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     for (final point in mapped) {
