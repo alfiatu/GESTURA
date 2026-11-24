@@ -351,7 +351,7 @@ class _CameraScreenState extends State<CameraScreen>
       body: SafeArea(
         child: _initializing
             ? const Center(
-                child: CircularProgressIndicator(color: AppColors.orange),
+                child: CircularProgressIndicator(color: AppColors.accent),
               )
             : _error != null
             ? _CameraError(message: _error!, onRetry: _retry)
@@ -549,13 +549,13 @@ class _StatusBar extends StatelessWidget {
               margin: const EdgeInsets.only(right: 8),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.orange,
+                color: AppColors.accent,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Text(
                 'MODE DEMO',
                 style: TextStyle(
-                  color: AppColors.tealDark,
+                  color: AppColors.primaryDeep,
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
@@ -689,7 +689,7 @@ class _PredictionCard extends StatelessWidget {
                 Text(
                   '${prediction.confidence}% mirip',
                   style: const TextStyle(
-                    color: AppColors.orange,
+                    color: AppColors.accent,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -704,7 +704,7 @@ class _PredictionCard extends StatelessWidget {
                 value: prediction.confidence / 100,
                 minHeight: 6,
                 backgroundColor: Colors.white24,
-                valueColor: const AlwaysStoppedAnimation(AppColors.orange),
+                valueColor: const AlwaysStoppedAnimation(AppColors.accent),
               ),
             ),
             const SizedBox(height: 6),
@@ -798,7 +798,7 @@ class _SkeletonPainter extends CustomPainter {
       ..strokeWidth = 7
       ..strokeCap = StrokeCap.round;
     final bone = Paint()
-      ..color = AppColors.orange
+      ..color = AppColors.accent
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
@@ -811,7 +811,7 @@ class _SkeletonPainter extends CustomPainter {
 
     final jointFill = Paint()..color = Colors.white;
     final jointRing = Paint()
-      ..color = AppColors.teal
+      ..color = AppColors.primary
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     for (final point in mapped) {

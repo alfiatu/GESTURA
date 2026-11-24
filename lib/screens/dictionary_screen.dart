@@ -14,8 +14,16 @@ class DictionaryScreen extends StatefulWidget {
 
 class _DictionaryScreenState extends State<DictionaryScreen> {
   static const _all = 'Semua';
+
+  final _search = TextEditingController();
   String _query = '';
   String _category = _all;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +42,39 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           }).toList();
 
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screen,
+                  AppSpacing.sm,
+                  AppSpacing.screen,
+                  AppSpacing.md,
+                ),
                 child: TextField(
+                  controller: _search,
                   onChanged: (v) => setState(() => _query = v),
-                  decoration: const InputDecoration(
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
                     hintText: 'Cari kosakata...',
-                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.muted),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppColors.muted,
+                    ),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: AppColors.muted,
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -49,44 +82,55 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                 height: 40,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screen,
+                  ),
                   itemCount: filters.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, i) {
                     final selected = filters[i] == _category;
-                    return ChoiceChip(
-                      label: Text(filters[i]),
+                    return _FilterChip(
+                      label: filters[i],
                       selected: selected,
-                      showCheckmark: false,
-                      selectedColor: AppColors.teal,
-                      backgroundColor: AppColors.tealLight,
-                      side: BorderSide.none,
-                      shape: const StadiumBorder(),
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: selected ? Colors.white : AppColors.tealDark,
-                      ),
-                      onSelected: (_) => setState(() => _category = filters[i]),
+                      onTap: () => setState(() => _category = filters[i]),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screen,
+                  AppSpacing.lg,
+                  AppSpacing.screen,
+                  AppSpacing.sm,
+                ),
+                child: Text(
+                  '${items.length} kosakata',
+                  style: AppText.overline,
+                ),
+              ),
               Expanded(
                 child: items.isEmpty
-                    ? const Center(
-                        child: Text('Kosakata tidak ditemukan.',
-                            style: TextStyle(color: AppColors.muted)),
+                    ? const EmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'Kosakata tidak ditemukan',
+                        message:
+                            'Coba kata lain, atau ubah kategori di atas.',
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.screen,
+                          0,
+                          AppSpacing.screen,
+                          96,
+                        ),
                         itemCount: items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.sm),
                         itemBuilder: (context, i) {
                           final w = items[i];
                           return AppCard(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -96,30 +140,22 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                             child: Row(
                               children: [
                                 const RingThumb(),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: AppSpacing.md),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        w.word.toUpperCase(),
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.ink,
-                                        ),
-                                      ),
+                                      Text(w.word, style: AppText.bodyStrong),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        w.category,
-                                        style: const TextStyle(
-                                            fontSize: 12, color: AppColors.muted),
-                                      ),
+                                      Text(w.category, style: AppText.caption),
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.chevron_right_rounded,
-                                    color: AppColors.muted),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.muted,
+                                ),
                               ],
                             ),
                           );
@@ -129,6 +165,49 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Pil filter: terisi penuh saat aktif, bergaris saat tidak.
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppText.fontFamily,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : AppColors.ink,
+            ),
+          ),
+        ),
       ),
     );
   }

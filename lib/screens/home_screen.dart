@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../core/app_config.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'camera_screen.dart';
 import 'profile_screen.dart';
 import 'text_to_sign_screen.dart';
 
+/// Beranda: identitas aplikasi, pintu masuk kamera, dan menu cepat.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onSelectTab});
 
@@ -19,173 +20,256 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top;
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Header teal
-            Container(
-              width: double.infinity,
-              color: AppColors.teal,
-              padding: EdgeInsets.fromLTRB(20, top + 28, 20, 72),
-              child: const Column(
-                children: [
-                  LogoBadge(size: 80),
-                  SizedBox(height: 14),
-                  Text(
-                    'Gestura',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screen,
+          AppSpacing.md,
+          AppSpacing.screen,
+          96,
+        ),
+        children: [
+          _Header(onProfile: () => _push(context, const ProfileScreen())),
+          const SizedBox(height: AppSpacing.xl),
+          _HeroCard(onTap: () => _push(context, const CameraScreen())),
+          if (AppConfig.demoMode) ...[
+            const SizedBox(height: AppSpacing.md),
+            const InfoBanner(
+              tone: InfoTone.warning,
+              icon: Icons.science_outlined,
+              title: 'Mode pengembangan',
+              message:
+                  'Pengenalan huruf masih memakai sampel lokal di perangkat, '
+                  'bukan model BISINDO terlatih. Hasil ditandai sebagai demo.',
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xxl),
+          const SectionHeader('Jelajahi'),
+          GridView.count(
+            crossAxisCount: 2,
+            mainAxisSpacing: AppSpacing.md,
+            crossAxisSpacing: AppSpacing.md,
+            childAspectRatio: 1.12,
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              _MenuTile(
+                icon: Icons.menu_book_rounded,
+                label: 'Kamus Bisindo',
+                hint: 'Huruf & kata',
+                onTap: () => onSelectTab(1),
+              ),
+              _MenuTile(
+                icon: Icons.translate_rounded,
+                label: 'Teks ke Isyarat',
+                hint: 'Ketik lalu lihat',
+                onTap: () => _push(context, const TextToSignScreen()),
+              ),
+              _MenuTile(
+                icon: Icons.history_rounded,
+                label: 'Riwayat',
+                hint: 'Hasil terjemahan',
+                onTap: () => onSelectTab(2),
+              ),
+              _MenuTile(
+                icon: Icons.person_outline_rounded,
+                label: 'Profil & Akun',
+                hint: 'Favorit & peran',
+                onTap: () => _push(context, const ProfileScreen()),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          const SectionHeader('Tentang Bisindo'),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const IconBadge(
+                  Icons.sign_language_rounded,
+                  size: 40,
+                  radius: 12,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    'BISINDO berbeda dengan SIBI dan tumbuh alami di komunitas '
+                    'Tuli Indonesia. Aplikasi ini menampilkan ejaan jari dan '
+                    'kosakata sebagai referensi, bukan pengganti penerjemah '
+                    'manusia.',
+                    style: AppText.body.copyWith(
+                      fontSize: 13,
+                      color: AppColors.muted,
                     ),
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Terjemahkan gerakan tangan menjadi teks',
-                    style: TextStyle(color: Color(0xFFD6ECEE), fontSize: 13),
-                  ),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.onProfile});
+
+  final VoidCallback onProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const LogoBadge(size: 44),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Gestura', style: AppText.title.copyWith(fontSize: 20)),
+              Text(
+                AppConfig.tagline,
+                style: AppText.caption,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: onProfile,
+          tooltip: 'Profil & Akun',
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            side: const BorderSide(color: AppColors.border),
+            minimumSize: const Size(44, 44),
+          ),
+          icon: const Icon(
+            Icons.person_outline_rounded,
+            color: AppColors.ink,
+            size: 22,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Kartu utama dengan gradien primer. Ini satu-satunya bidang berwarna pekat
+/// di beranda, supaya perhatian langsung jatuh ke aksi menerjemahkan.
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.primary, AppColors.primaryDeep],
               ),
             ),
-
-            // Konten yang naik menimpa header
-            Transform.translate(
-              offset: const Offset(0, -44),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  children: [
-                    _StartCard(
-                      onTap: () => _push(context, const CameraScreen()),
-                    ),
-                    const SizedBox(height: 16),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 1.5,
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        _MenuTile(
-                          icon: Icons.menu_book_rounded,
-                          label: 'Kamus Bisindo',
-                          onTap: () => onSelectTab(1),
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'PENERJEMAH BISINDO',
+                  style: TextStyle(
+                    fontFamily: AppText.fontFamily,
+                    color: Color(0xCCFFFFFF),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Mulai Menerjemahkan',
+                  style: TextStyle(
+                    fontFamily: AppText.fontFamily,
+                    color: Colors.white,
+                    fontSize: 24,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Arahkan kamera ke tangan untuk membaca ejaan jari Bisindo.',
+                  style: TextStyle(
+                    fontFamily: AppText.fontFamily,
+                    color: Color(0xD9FFFFFF),
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      onTap: onTap,
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 11,
                         ),
-                        _MenuTile(
-                          icon: Icons.translate_rounded,
-                          label: 'Teks ke Isyarat',
-                          onTap: () => _push(context, const TextToSignScreen()),
-                        ),
-                        _MenuTile(
-                          icon: Icons.history_rounded,
-                          label: 'Riwayat',
-                          onTap: () => onSelectTab(2),
-                        ),
-                        _MenuTile(
-                          icon: Icons.person_outline_rounded,
-                          label: 'Profil & Akun',
-                          onTap: () => _push(context, const ProfileScreen()),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const SizedBox(
-                      width: double.infinity,
-                      child: AppCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              'Tentang Bisindo',
-                              style: TextStyle(
-                                color: AppColors.teal,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14,
-                              ),
+                            Icon(
+                              Icons.photo_camera_rounded,
+                              size: 18,
+                              color: AppColors.primary,
                             ),
-                            SizedBox(height: 6),
+                            SizedBox(width: 8),
                             Text(
-                              'BISINDO berbeda dengan SIBI dan tumbuh alami di komunitas Tuli Indonesia.',
+                              'Buka Kamera',
                               style: TextStyle(
-                                color: AppColors.muted,
-                                fontSize: 13,
-                                height: 1.4,
+                                fontFamily: AppText.fontFamily,
+                                color: AppColors.primary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
+              ],
+            ),
+          ),
+          // Aksen dekoratif: lingkaran tipis, tanpa blur.
+          Positioned(
+            right: -36,
+            top: -36,
+            child: Container(
+              width: 148,
+              height: 148,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.07),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StartCard extends StatelessWidget {
-  const _StartCard({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      elevation: 3,
-      shadowColor: const Color(0x330B5B63),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.orange,
-                ),
-                child: const Icon(Icons.photo_camera_rounded,
-                    color: AppColors.tealDark, size: 28),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Mulai Menerjemahkan',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Arahkan kamera ke tangan untuk mulai menerjemahkan',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-            ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -195,38 +279,32 @@ class _MenuTile extends StatelessWidget {
   const _MenuTile({
     required this.icon,
     required this.label,
+    required this.hint,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+  final String hint;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.tealLight,
-            ),
-            child: Icon(icon, color: AppColors.tealDark, size: 22),
-          ),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
-            ),
+          IconBadge(icon, size: 38, radius: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppText.bodyStrong),
+              const SizedBox(height: 1),
+              Text(hint, style: AppText.caption),
+            ],
           ),
         ],
       ),

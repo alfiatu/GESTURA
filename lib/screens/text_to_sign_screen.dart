@@ -136,7 +136,7 @@ class _ResultCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.tealDark,
+                  color: AppColors.primaryDeep,
                 ),
               ),
               const SizedBox(height: 6),
@@ -162,13 +162,13 @@ class _ResultCard extends StatelessWidget {
               for (final w in related)
                 ActionChip(
                   label: Text(w.word.toUpperCase()),
-                  backgroundColor: AppColors.tealLight,
+                  backgroundColor: AppColors.primarySoft,
                   side: BorderSide.none,
                   shape: const StadiumBorder(),
                   labelStyle: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.tealDark,
+                    color: AppColors.primaryDeep,
                   ),
                   onPressed: () => onRelated(w.word),
                 ),

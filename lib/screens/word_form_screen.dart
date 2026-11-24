@@ -115,8 +115,8 @@ class _WordFormScreenState extends State<WordFormScreen> {
                 children: [
                   CircleAvatar(
                     radius: 18,
-                    backgroundColor: AppColors.tealLight,
-                    child: Icon(Icons.add_rounded, color: AppColors.teal),
+                    backgroundColor: AppColors.primarySoft,
+                    child: Icon(Icons.add_rounded, color: AppColors.primary),
                   ),
                   SizedBox(height: 8),
                   Text('Pilih dari galeri',

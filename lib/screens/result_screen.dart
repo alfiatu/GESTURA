@@ -59,7 +59,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   style: const TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.tealDark,
+                    color: AppColors.primaryDeep,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -79,8 +79,8 @@ class _ResultScreenState extends State<ResultScreen> {
                   child: LinearProgressIndicator(
                     value: r.confidence / 100,
                     minHeight: 10,
-                    color: AppColors.teal,
-                    backgroundColor: AppColors.tealLight,
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.primarySoft,
                   ),
                 ),
                 if (r.alternatives.isNotEmpty) ...[

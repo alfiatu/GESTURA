@@ -67,8 +67,8 @@ class _LoginScreenState extends State<LoginScreen> {
             const Center(
               child: LogoBadge(
                 size: 84,
-                background: AppColors.tealLight,
-                foreground: AppColors.teal,
+                background: AppColors.primarySoft,
+                foreground: AppColors.primary,
               ),
             ),
             const SizedBox(height: 16),

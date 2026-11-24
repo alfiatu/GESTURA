@@ -158,7 +158,7 @@ class ManageUsersScreen extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.info_outline_rounded,
-                      color: AppColors.teal,
+                      color: AppColors.primary,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
@@ -219,13 +219,13 @@ class _UserCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isAdmin ? AppColors.teal : AppColors.tealSoft,
+              color: isAdmin ? AppColors.primary : AppColors.primaryEdge,
             ),
             alignment: Alignment.center,
             child: Text(
               user.initials,
               style: TextStyle(
-                color: isAdmin ? Colors.white : AppColors.tealDark,
+                color: isAdmin ? Colors.white : AppColors.primaryDeep,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -249,8 +249,8 @@ class _UserCard extends StatelessWidget {
                     ),
                     if (isMe) ...[
                       const SizedBox(width: 6),
-                      const TagPill('Kamu', background: AppColors.tealLight,
-                          foreground: AppColors.tealDark),
+                      const TagPill('Kamu', background: AppColors.primarySoft,
+                          foreground: AppColors.primaryDeep),
                     ],
                   ],
                 ),
@@ -263,8 +263,8 @@ class _UserCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 TagPill(
                   user.role.label,
-                  background: isAdmin ? AppColors.orange : AppColors.tealSoft,
-                  foreground: AppColors.tealDark,
+                  background: isAdmin ? AppColors.accent : AppColors.primaryEdge,
+                  foreground: AppColors.primaryDeep,
                 ),
               ],
             ),

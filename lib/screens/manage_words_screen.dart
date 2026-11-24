@@ -50,7 +50,7 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
       appBar: AppBar(title: const Text('Kelola Kosakata')),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openForm(),
-        backgroundColor: AppColors.orange,
+        backgroundColor: AppColors.accent,
         foregroundColor: AppColors.ink,
         elevation: 3,
         shape: const CircleBorder(),
@@ -117,8 +117,8 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                                 ),
                                 _RoundAction(
                                   icon: Icons.edit_outlined,
-                                  color: AppColors.tealDark,
-                                  background: AppColors.tealLight,
+                                  color: AppColors.primaryDeep,
+                                  background: AppColors.primarySoft,
                                   tooltip: 'Ubah',
                                   onTap: () => _openForm(w),
                                 ),

@@ -13,7 +13,9 @@ class HistoryScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus semua riwayat?'),
-        content: const Text('Semua hasil terjemahan yang tersimpan akan dihapus.'),
+        content: const Text(
+          'Semua hasil terjemahan yang tersimpan akan dihapus.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -21,7 +23,8 @@ class HistoryScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: AppColors.danger)),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Hapus'),
           ),
         ],
       ),
@@ -43,45 +46,49 @@ class HistoryScreen extends StatelessWidget {
               if (items.isNotEmpty)
                 TextButton(
                   onPressed: () => _confirmClear(context),
-                  child: const Text(
-                    'Hapus semua',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
+                  child: const Text('Hapus semua'),
                 ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
             ],
           ),
           body: items.isEmpty
               ? const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.history_rounded, size: 56, color: AppColors.tealSoft),
-                      SizedBox(height: 10),
-                      Text('Belum ada riwayat terjemahan.',
-                          style: TextStyle(color: AppColors.muted)),
-                    ],
+                  child: EmptyState(
+                    icon: Icons.history_rounded,
+                    title: 'Belum ada riwayat',
+                    message:
+                        'Hasil terjemahan dari kamera akan muncul di sini. '
+                        'Untuk tamu, riwayat hanya bertahan selama aplikasi '
+                        'terbuka.',
                   ),
                 )
               : Column(
                   children: [
                     Expanded(
                       child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.screen,
+                          AppSpacing.sm,
+                          AppSpacing.screen,
+                          AppSpacing.sm,
+                        ),
                         itemCount: items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) => _HistoryTile(entry: items[i]),
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (context, i) =>
+                            _HistoryTile(entry: items[i]),
                       ),
                     ),
                     const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 4, 16, 14),
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.screen,
+                        AppSpacing.xs,
+                        AppSpacing.screen,
+                        AppSpacing.md,
+                      ),
                       child: Text(
                         'Geser ke kiri untuk menghapus satu item',
-                        style: TextStyle(fontSize: 12, color: AppColors.muted),
+                        style: AppText.caption,
                       ),
                     ),
                   ],
@@ -106,9 +113,12 @@ class _HistoryTile extends StatelessWidget {
         padding: const EdgeInsets.only(right: 22),
         decoration: BoxDecoration(
           color: AppColors.dangerSoft,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.card),
         ),
-        child: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+        child: const Icon(
+          Icons.delete_outline_rounded,
+          color: AppColors.danger,
+        ),
       ),
       onDismissed: (_) {
         AppData.instance.removeHistory(entry.id);
@@ -117,45 +127,28 @@ class _HistoryTile extends StatelessWidget {
           ..showSnackBar(const SnackBar(content: Text('Riwayat dihapus')));
       },
       child: AppCard(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Row(
           children: [
             const RingThumb(),
-            const SizedBox(width: 14),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    entry.word,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                    ),
-                  ),
+                  Text(entry.word, style: AppText.bodyStrong),
                   const SizedBox(height: 2),
                   Text(
-                    formatDateTime(entry.time, separator: ' - '),
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    formatDateTime(entry.time, separator: ' · '),
+                    style: AppText.caption,
                   ),
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppColors.tealLight,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(
-                '${entry.confidence}%',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.tealDark,
-                ),
-              ),
+            TagPill(
+              '${entry.confidence}%',
+              background: AppColors.primarySoft,
+              foreground: AppColors.primary,
             ),
           ],
         ),

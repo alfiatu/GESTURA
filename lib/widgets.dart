@@ -2,35 +2,373 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// Kartu putih dengan border tipis, dipakai di hampir semua layar.
+/// Kartu dasar Gestura: permukaan putih, border tipis, radius 16.
+///
+/// Tanpa bayangan dekoratif. Kedalaman dibentuk oleh border dan warna latar,
+/// bukan blur, supaya layar tetap ringan dirender.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.onTap,
+    this.color = AppColors.surface,
+    this.borderColor = AppColors.border,
+    this.elevated = false,
   });
 
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
+  final Color color;
+  final Color borderColor;
+
+  /// Menambahkan bayangan 4% untuk kartu yang perlu menonjol dari latar.
+  final bool elevated;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Ink(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: child,
+    final radius = BorderRadius.circular(AppRadii.card);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: radius,
+        border: Border.all(color: borderColor),
+        boxShadow: elevated
+            ? [
+                BoxShadow(
+                  color: AppColors.ink.withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
         ),
+      ),
+    );
+  }
+}
+
+/// Lingkaran berisi ikon. Dipakai untuk ikon menu, header, dan statistik.
+class IconBadge extends StatelessWidget {
+  const IconBadge(
+    this.icon, {
+    super.key,
+    this.size = 44,
+    this.background = AppColors.primarySoft,
+    this.foreground = AppColors.primary,
+    this.radius,
+  });
+
+  final IconData icon;
+  final double size;
+  final Color background;
+  final Color foreground;
+
+  /// Bila diisi, bentuk menjadi kotak membulat, bukan lingkaran.
+  final double? radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background,
+        shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: radius == null ? null : BorderRadius.circular(radius!),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: size * 0.5, color: foreground),
+    );
+  }
+}
+
+/// Judul bagian: label kecil huruf besar + aksi opsional di kanan.
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(
+    this.title, {
+    super.key,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title.toUpperCase(), style: AppText.overline),
+          ),
+          if (actionLabel != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(actionLabel!),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pil label kecil. Warna bisa diatur, atau pakai varian siap pakai.
+class TagPill extends StatelessWidget {
+  const TagPill(
+    this.label, {
+    super.key,
+    this.foreground = Colors.white,
+    this.background = AppColors.primary,
+    this.icon,
+  });
+
+  /// Varian netral untuk label biasa (mis. kategori).
+  const TagPill.neutral(
+    this.label, {
+    super.key,
+    this.icon,
+  }) : foreground = AppColors.muted,
+       background = AppColors.bg;
+
+  /// Varian peringatan/sinyal (mis. MODE DEMO).
+  const TagPill.accent(
+    this.label, {
+    super.key,
+    this.icon,
+  }) : foreground = AppColors.accentInk,
+       background = AppColors.accentSoft;
+
+  const TagPill.success(
+    this.label, {
+    super.key,
+    this.icon,
+  }) : foreground = AppColors.successInk,
+       background = AppColors.successSoft;
+
+  const TagPill.danger(
+    this.label, {
+    super.key,
+    this.icon,
+  }) : foreground = AppColors.dangerInk,
+       background = AppColors.dangerSoft;
+
+  final String label;
+  final Color foreground;
+  final Color background;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: icon == null ? 10 : 8,
+        vertical: 5,
+      ),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: foreground),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppText.fontFamily,
+              color: foreground,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum InfoTone { info, warning, success, danger }
+
+/// Kotak informasi di dalam layar: catatan mode demo, petunjuk, atau error.
+///
+/// Satu komponen untuk semua nada, supaya banner di layar berbeda tidak
+/// pelan-pelan berbeda gaya.
+class InfoBanner extends StatelessWidget {
+  const InfoBanner({
+    super.key,
+    required this.message,
+    this.title,
+    this.icon = Icons.info_outline_rounded,
+    this.tone = InfoTone.info,
+    this.action,
+  });
+
+  final String message;
+  final String? title;
+  final IconData icon;
+  final InfoTone tone;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground) = switch (tone) {
+      InfoTone.info => (AppColors.primarySoft, AppColors.primary),
+      InfoTone.warning => (AppColors.accentSoft, AppColors.accentInk),
+      InfoTone.success => (AppColors.successSoft, AppColors.successInk),
+      InfoTone.danger => (AppColors.dangerSoft, AppColors.dangerInk),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadii.chip),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: foreground),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null) ...[
+                  Text(
+                    title!,
+                    style: TextStyle(
+                      fontFamily: AppText.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: foreground,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                ],
+                Text(
+                  message,
+                  style: TextStyle(
+                    fontFamily: AppText.fontFamily,
+                    fontSize: 12,
+                    height: 1.45,
+                    color: foreground,
+                  ),
+                ),
+                if (action != null) ...[
+                  const SizedBox(height: 6),
+                  Align(alignment: Alignment.centerRight, child: action!),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Keadaan kosong: ikon, judul, penjelasan, dan aksi opsional.
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl,
+        vertical: AppSpacing.xxl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconBadge(icon, size: 64, background: AppColors.bg),
+          const SizedBox(height: AppSpacing.lg),
+          Text(title, textAlign: TextAlign.center, style: AppText.heading),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(fontSize: 13, color: AppColors.muted),
+          ),
+          if (action != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            action!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu angka ringkas untuk dasbor admin.
+class StatTile extends StatelessWidget {
+  const StatTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.hint,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconBadge(icon, size: 32, radius: 10),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            value,
+            style: AppText.title.copyWith(fontSize: 24),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Text(label, style: AppText.label),
+          if (hint != null) Text(hint!, style: AppText.caption),
+        ],
       ),
     );
   }
@@ -47,16 +385,16 @@ class RingThumb extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.tealSoft,
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(12),
       ),
       alignment: Alignment.center,
       child: Container(
-        width: size * 0.46,
-        height: size * 0.46,
+        width: size * 0.44,
+        height: size * 0.44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.tealDark, width: 2.5),
+          border: Border.all(color: AppColors.primary, width: 2.5),
         ),
       ),
     );
@@ -82,8 +420,8 @@ class MediaPlaceholder extends StatelessWidget {
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.tealSoft,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -93,8 +431,8 @@ class MediaPlaceholder extends StatelessWidget {
             height: 76,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white,
-              border: Border.all(color: AppColors.teal, width: 2),
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.primaryEdge, width: 2),
             ),
             alignment: Alignment.center,
             child: showPlay
@@ -103,19 +441,19 @@ class MediaPlaceholder extends StatelessWidget {
                     height: 44,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.teal,
+                      color: AppColors.primary,
                     ),
-                    child: const Icon(Icons.play_arrow_rounded,
-                        color: Colors.white, size: 30),
+                    child: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 30,
+                    ),
                   )
                 : null,
           ),
           Positioned(
-            bottom: 10,
-            child: Text(
-              caption,
-              style: const TextStyle(fontSize: 11, color: AppColors.muted),
-            ),
+            bottom: 12,
+            child: Text(caption, style: AppText.caption),
           ),
         ],
       ),
@@ -123,7 +461,7 @@ class MediaPlaceholder extends StatelessWidget {
   }
 }
 
-/// Pil kategori berwarna teal.
+/// Pil kategori yang menonjol (dipakai di detail kata dan profil).
 class CategoryPill extends StatelessWidget {
   const CategoryPill(this.label, {super.key});
   final String label;
@@ -131,15 +469,16 @@ class CategoryPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.teal,
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          color: Colors.white,
+          fontFamily: AppText.fontFamily,
+          color: AppColors.primary,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
@@ -148,65 +487,46 @@ class CategoryPill extends StatelessWidget {
   }
 }
 
-/// Pil label kecil dengan warna yang bisa diatur.
-class TagPill extends StatelessWidget {
-  const TagPill(
-    this.label, {
-    super.key,
-    this.foreground = Colors.white,
-    this.background = AppColors.teal,
-  });
-
-  final String label;
-  final Color foreground;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: foreground,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-/// Lingkaran logo Gestura.
+/// Lingkaran logo Gestura. Memakai gradien primer bila warna tidak ditentukan.
 class LogoBadge extends StatelessWidget {
   const LogoBadge({
     super.key,
     this.size = 80,
-    this.background = Colors.white,
-    this.foreground = AppColors.tealDark,
+    this.background,
+    this.foreground,
   });
 
   final double size;
-  final Color background;
-  final Color foreground;
+
+  /// Bila diisi, latar memakai warna solid; bila null, memakai gradien.
+  final Color? background;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: background),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: background,
+        gradient: background == null
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.primary, AppColors.primaryDeep],
+              )
+            : null,
+      ),
       alignment: Alignment.center,
       child: Text(
         'G',
         style: TextStyle(
+          fontFamily: AppText.fontFamily,
           fontSize: size * 0.42,
           fontWeight: FontWeight.w800,
-          color: foreground,
+          letterSpacing: -1,
+          color: foreground ?? Colors.white,
         ),
       ),
     );
@@ -222,21 +542,20 @@ class FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          color: AppColors.muted,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
+      child: Text(text, style: AppText.label),
     );
   }
 }
 
 /// Kotak dengan border putus-putus (area unggah gambar / video).
 class DashedBox extends StatelessWidget {
-  const DashedBox({super.key, required this.child, this.onTap, this.height = 130});
+  const DashedBox({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.height = 130,
+  });
+
   final Widget child;
   final VoidCallback? onTap;
   final double height;
@@ -244,10 +563,10 @@ class DashedBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.card),
       onTap: onTap,
       child: CustomPaint(
-        painter: _DashedPainter(color: AppColors.tealSoft),
+        painter: _DashedPainter(color: AppColors.primaryEdge),
         child: SizedBox(
           height: height,
           width: double.infinity,
@@ -269,10 +588,12 @@ class _DashedPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        Offset.zero & size,
-        const Radius.circular(14),
-      ));
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(AppRadii.card),
+        ),
+      );
     for (final metric in path.computeMetrics()) {
       double distance = 0;
       while (distance < metric.length) {

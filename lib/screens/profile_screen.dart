@@ -55,7 +55,7 @@ class ProfileScreen extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(
                           Icons.favorite_border_rounded,
-                          color: AppColors.teal,
+                          color: AppColors.primary,
                         ),
                         title: const Text('Kosakata favorit'),
                         subtitle: const Text(
@@ -99,7 +99,7 @@ class ProfileScreen extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(
                       Icons.admin_panel_settings_rounded,
-                      color: AppColors.teal,
+                      color: AppColors.primary,
                     ),
                     title: const Text('Buka Panel Admin'),
                     subtitle: const Text(
@@ -148,14 +148,14 @@ class _IdentityCard extends StatelessWidget {
             height: 64,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: user.isGuest ? AppColors.tealSoft : AppColors.teal,
+              color: user.isGuest ? AppColors.primaryEdge : AppColors.primary,
             ),
             alignment: Alignment.center,
             child: user.isGuest
                 ? const Icon(
                     Icons.person_outline_rounded,
                     size: 32,
-                    color: AppColors.tealDark,
+                    color: AppColors.primaryDeep,
                   )
                 : Text(
                     user.initials,

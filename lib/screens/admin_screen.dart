@@ -183,7 +183,7 @@ class _AdminHeader extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.teal, AppColors.tealDark],
+          colors: [AppColors.primary, AppColors.primaryDeep],
         ),
       ),
       child: Row(
@@ -239,8 +239,8 @@ class _AdminHeader extends StatelessWidget {
           const SizedBox(width: 8),
           TagPill(
             admin.role.label,
-            background: AppColors.orange,
-            foreground: AppColors.tealDark,
+            background: AppColors.accent,
+            foreground: AppColors.primaryDeep,
           ),
         ],
       ),
@@ -305,7 +305,7 @@ class _StatTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: AppColors.teal),
+          Icon(icon, size: 18, color: AppColors.primary),
           const SizedBox(height: 8),
           Text(
             value,
@@ -346,7 +346,7 @@ class _MenuTile extends StatelessWidget {
       enabled: enabled,
       leading: Icon(
         icon,
-        color: enabled ? AppColors.teal : AppColors.muted,
+        color: enabled ? AppColors.primary : AppColors.muted,
       ),
       title: Text(
         title,
