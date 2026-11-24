@@ -5,13 +5,14 @@ import '../core/auth/auth_service.dart';
 import '../core/auth/auth_user.dart';
 import '../core/auth/user_directory.dart';
 import '../data_store.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'manage_users_screen.dart';
 import 'manage_words_screen.dart';
 
-/// Dasbor admin: ringkasan data, pintu masuk pengelolaan kosakata dan
-/// pengguna, serta status sistem.
+/// Dasbor admin: ringkasan data, pengelolaan kosakata dan pengguna, serta
+/// status sistem.
 ///
 /// Halaman ini tidak menyimpan logika bisnis apa pun; semua aksi diarahkan ke
 /// [AppData] atau [UserDirectory]. Akses dijaga oleh peran pengguna aktif,
@@ -35,14 +36,8 @@ class AdminScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _InfoRow(
-              'Deteksi tangan',
-              'MediaPipe Hand Landmarker, di perangkat',
-            ),
-            _InfoRow(
-              'Pengenalan huruf',
-              'Sampel lokal (nearest neighbour)',
-            ),
+            _InfoRow('Deteksi tangan', 'MediaPipe Hand Landmarker, di perangkat'),
+            _InfoRow('Pengenalan huruf', 'Sampel lokal (nearest neighbour)'),
             _InfoRow('Model BISINDO terlatih', 'Belum terpasang'),
             _InfoRow('Penyimpanan kosakata', 'Memori aplikasi'),
             _InfoRow('Autentikasi', 'Lokal, belum Firebase'),
@@ -73,46 +68,64 @@ class AdminScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(title: const Text('Panel Admin')),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              AppSpacing.sm,
+              AppSpacing.screen,
+              AppSpacing.xxl,
+            ),
             children: [
               _AdminHeader(admin: user),
-              if (AppConfig.demoMode) ...const [
-                SizedBox(height: 12),
-                _DemoNotice(),
+              if (AppConfig.demoMode) ...[
+                const SizedBox(height: AppSpacing.md),
+                const InfoBanner(
+                  tone: InfoTone.warning,
+                  icon: Icons.science_outlined,
+                  title: 'Mode pengembangan',
+                  message:
+                      'Akun admin dan seluruh data hanya tersimpan di memori '
+                      'perangkat dan hilang saat aplikasi ditutup. Peran admin '
+                      'akan diambil dari Firestore setelah Firebase terpasang.',
+                ),
               ],
-              const SizedBox(height: 16),
-              const _SectionLabel('RINGKASAN'),
+              const SizedBox(height: AppSpacing.xl),
+              const SectionHeader('Ringkasan'),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: _StatTile(
+                    child: StatTile(
                       icon: Icons.menu_book_rounded,
                       label: 'Kosakata',
                       value: '${words.length}',
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: _StatTile(
+                    child: StatTile(
                       icon: Icons.category_outlined,
                       label: 'Kategori',
                       value: '${AppData.categories.length}',
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: _StatTile(
+                    child: StatTile(
                       icon: Icons.group_outlined,
                       label: 'Pengguna',
-                      value: directory == null
-                          ? '—'
-                          : '${directory.users.length}',
+                      value: directory == null ? '—' : '${directory.users.length}',
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              const _SectionLabel('MANAJEMEN'),
+              const SizedBox(height: AppSpacing.xl),
+              const SectionHeader('Sebaran kosakata'),
+              AppCard(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: _CategoryChart(words: words),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              const SectionHeader('Manajemen'),
               AppCard(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
@@ -121,10 +134,11 @@ class AdminScreen extends StatelessWidget {
                       icon: Icons.library_books_outlined,
                       title: 'Kelola kosakata',
                       subtitle:
-                          'Tambah, ubah, dan hapus entri kamus (${words.length} entri)',
+                          'Tambah, ubah, dan hapus entri kamus '
+                          '(${words.length} entri)',
                       onTap: () => _open(context, const ManageWordsScreen()),
                     ),
-                    const Divider(height: 1, color: AppColors.border),
+                    const Divider(height: 1),
                     _MenuTile(
                       icon: Icons.manage_accounts_outlined,
                       title: 'Kelola pengguna',
@@ -138,8 +152,8 @@ class AdminScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              const _SectionLabel('SISTEM'),
+              const SizedBox(height: AppSpacing.xl),
+              const SectionHeader('Sistem'),
               AppCard(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: _MenuTile(
@@ -149,18 +163,14 @@ class AdminScreen extends StatelessWidget {
                   onTap: () => _showSystemInfo(context),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
               Center(
                 child: Text(
                   '${AppConfig.appName} ${AppConfig.version} '
                   '(${AppConfig.buildLabel})',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.muted,
-                  ),
+                  style: AppText.caption,
                 ),
               ),
-              const SizedBox(height: 8),
             ],
           ),
         );
@@ -177,9 +187,9 @@ class _AdminHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -202,7 +212,7 @@ class _AdminHeader extends StatelessWidget {
               size: 28,
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,16 +220,19 @@ class _AdminHeader extends StatelessWidget {
                 const Text(
                   'Panel Administrator',
                   style: TextStyle(
+                    fontFamily: AppText.fontFamily,
                     color: Colors.white,
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   admin.name,
                   style: const TextStyle(
-                    color: Colors.white,
+                    fontFamily: AppText.fontFamily,
+                    color: Color(0xE6FFFFFF),
                     fontSize: 13,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -228,7 +241,8 @@ class _AdminHeader extends StatelessWidget {
                   Text(
                     admin.email,
                     style: const TextStyle(
-                      color: Color(0xFFCBE7EA),
+                      fontFamily: AppText.fontFamily,
+                      color: Color(0xB3FFFFFF),
                       fontSize: 11,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -236,11 +250,11 @@ class _AdminHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           TagPill(
             admin.role.label,
-            background: AppColors.accent,
-            foreground: AppColors.primaryDeep,
+            background: Colors.white.withValues(alpha: 0.18),
+            foreground: Colors.white,
           ),
         ],
       ),
@@ -248,79 +262,62 @@ class _AdminHeader extends StatelessWidget {
   }
 }
 
-class _DemoNotice extends StatelessWidget {
-  const _DemoNotice();
+/// Grafik batang sederhana tanpa dependensi: jumlah entri per kategori.
+class _CategoryChart extends StatelessWidget {
+  const _CategoryChart({required this.words});
+
+  final List<Word> words;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF6D6A8)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            color: Color(0xFFB4741C),
-            size: 18,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Mode pengembangan: akun admin dan seluruh data hanya tersimpan '
-              'di memori perangkat dan hilang saat aplikasi ditutup. Peran '
-              'admin akan diambil dari Firestore setelah Firebase terpasang.',
-              style: const TextStyle(
-                fontSize: 11.5,
-                height: 1.45,
-                color: Color(0xFF7A4E10),
+    final counts = <String, int>{
+      for (final category in AppData.categories)
+        category: words.where((w) => w.category == category).length,
+    };
+    final highest = counts.values.fold<int>(
+      0,
+      (a, b) => a > b ? a : b,
+    );
+    final max = highest == 0 ? 1 : highest;
+
+    return Column(
+      children: [
+        for (final entry in counts.entries) ...[
+          Row(
+            children: [
+              SizedBox(
+                width: 86,
+                child: Text(entry.key, style: AppText.label),
               ),
-            ),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: entry.value / max,
+                    minHeight: 8,
+                    backgroundColor: AppColors.bg,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox(
+                width: 24,
+                child: Text(
+                  '${entry.value}',
+                  textAlign: TextAlign.end,
+                  style: AppText.label.copyWith(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (entry.key != counts.keys.last)
+            const SizedBox(height: AppSpacing.md),
         ],
-      ),
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: AppColors.primary),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: AppColors.ink,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: AppColors.muted),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -342,20 +339,25 @@ class _MenuTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onTap != null;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       enabled: enabled,
-      leading: Icon(
+      leading: IconBadge(
         icon,
-        color: enabled ? AppColors.primary : AppColors.muted,
+        size: 38,
+        radius: 12,
+        background: enabled ? AppColors.primarySoft : AppColors.bg,
+        foreground: enabled ? AppColors.primary : AppColors.muted,
       ),
       title: Text(
         title,
         style: TextStyle(
+          fontFamily: AppText.fontFamily,
           fontWeight: FontWeight.w700,
+          fontSize: 14,
           color: enabled ? AppColors.ink : AppColors.muted,
         ),
       ),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+      subtitle: Text(subtitle, style: AppText.caption),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );
@@ -371,42 +373,14 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.muted,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          Text(value, style: const TextStyle(fontSize: 13)),
+          Text(label.toUpperCase(), style: AppText.overline),
+          const SizedBox(height: 1),
+          Text(value, style: AppText.body.copyWith(fontSize: 13)),
         ],
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: AppColors.muted,
-          letterSpacing: 0.8,
-        ),
       ),
     );
   }
@@ -420,33 +394,13 @@ class _AccessDenied extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Panel Admin')),
       body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.lock_outline_rounded,
-                size: 54,
-                color: AppColors.muted,
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Akses ditolak',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Halaman ini hanya untuk akun dengan peran admin.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: () => Navigator.maybePop(context),
-                child: const Text('Kembali'),
-              ),
-            ],
+        child: EmptyState(
+          icon: Icons.lock_outline_rounded,
+          title: 'Akses ditolak',
+          message: 'Halaman ini hanya untuk akun dengan peran admin.',
+          action: OutlinedButton(
+            onPressed: () => Navigator.maybePop(context),
+            child: const Text('Kembali'),
           ),
         ),
       ),

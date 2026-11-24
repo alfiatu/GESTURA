@@ -14,7 +14,14 @@ class ManageWordsScreen extends StatefulWidget {
 }
 
 class _ManageWordsScreenState extends State<ManageWordsScreen> {
+  final _search = TextEditingController();
   String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   void _openForm([Word? word]) {
     Navigator.push(
@@ -28,7 +35,7 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus kosakata?'),
-        content: Text('"${w.word.toUpperCase()}" akan dihapus dari kamus.'),
+        content: Text('"${w.word}" akan dihapus dari kamus.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -36,7 +43,8 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: AppColors.danger)),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Hapus'),
           ),
         ],
       ),
@@ -48,13 +56,23 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Kelola Kosakata')),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
-        backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.ink,
-        elevation: 3,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add_rounded, size: 32),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+        ),
+        icon: const Icon(Icons.add_rounded, size: 20),
+        label: const Text(
+          'Tambah',
+          style: TextStyle(
+            fontFamily: AppText.fontFamily,
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
       ),
       body: ListenableBuilder(
         listenable: AppData.instance,
@@ -67,62 +85,99 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screen,
+                  AppSpacing.sm,
+                  AppSpacing.screen,
+                  AppSpacing.md,
+                ),
                 child: TextField(
+                  controller: _search,
                   onChanged: (v) => setState(() => _query = v),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Cari kosakata...',
-                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.muted),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppColors.muted,
+                    ),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screen,
+                  0,
+                  AppSpacing.screen,
+                  AppSpacing.sm,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${items.length} entri',
+                    style: AppText.overline,
                   ),
                 ),
               ),
               Expanded(
                 child: items.isEmpty
-                    ? const Center(
-                        child: Text('Belum ada kosakata.',
-                            style: TextStyle(color: AppColors.muted)),
+                    ? const EmptyState(
+                        icon: Icons.menu_book_outlined,
+                        title: 'Belum ada kosakata',
+                        message:
+                            'Tekan tombol Tambah untuk membuat entri kamus '
+                            'pertama.',
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.screen,
+                          0,
+                          AppSpacing.screen,
+                          96,
+                        ),
                         itemCount: items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.sm),
                         itemBuilder: (context, i) {
                           final w = items[i];
                           return AppCard(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             child: Row(
                               children: [
                                 const RingThumb(),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: AppSpacing.md),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        w.word.toUpperCase(),
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.ink,
-                                        ),
-                                      ),
+                                      Text(w.word, style: AppText.bodyStrong),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        w.category,
-                                        style: const TextStyle(
-                                            fontSize: 12, color: AppColors.muted),
-                                      ),
+                                      Text(w.category, style: AppText.caption),
                                     ],
                                   ),
                                 ),
                                 _RoundAction(
                                   icon: Icons.edit_outlined,
-                                  color: AppColors.primaryDeep,
+                                  color: AppColors.primary,
                                   background: AppColors.primarySoft,
                                   tooltip: 'Ubah',
                                   onTap: () => _openForm(w),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpacing.sm),
                                 _RoundAction(
                                   icon: Icons.delete_outline_rounded,
                                   color: AppColors.danger,

@@ -62,88 +62,96 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screen,
+            AppSpacing.sm,
+            AppSpacing.screen,
+            AppSpacing.xxl,
+          ),
           children: [
-            const Center(
-              child: LogoBadge(
-                size: 84,
-                background: AppColors.primarySoft,
-                foreground: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Center(
+            const SizedBox(height: AppSpacing.sm),
+            const Center(child: LogoBadge(size: 72)),
+            const SizedBox(height: AppSpacing.lg),
+            Center(
               child: Text(
                 'Masuk ke Gestura',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.ink,
-                ),
+                style: AppText.title.copyWith(fontSize: 20),
               ),
             ),
-            const SizedBox(height: 6),
-            const Center(
+            const SizedBox(height: AppSpacing.xs),
+            Center(
               child: Text(
                 'Riwayat dan favorit akan tersimpan otomatis.',
-                style: TextStyle(fontSize: 13, color: AppColors.muted),
+                textAlign: TextAlign.center,
+                style: AppText.caption,
               ),
             ),
-            const SizedBox(height: 28),
-            const FieldLabel('Email'),
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.email],
-              validator: (v) {
-                final value = v?.trim() ?? '';
-                if (value.isEmpty) return 'Email wajib diisi';
-                if (!value.contains('@')) return 'Format email tidak valid';
-                return null;
-              },
-              decoration: const InputDecoration(hintText: 'nama@email.com'),
-            ),
-            const SizedBox(height: 16),
-            const FieldLabel('Kata sandi'),
-            TextFormField(
-              controller: _password,
-              obscureText: _obscure,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.password],
-              onFieldSubmitted: (_) => _submit(),
-              validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
-              decoration: InputDecoration(
-                hintText: 'Kata sandi',
-                errorText: _error,
-                suffixIcon: IconButton(
-                  tooltip: _obscure ? 'Tampilkan sandi' : 'Sembunyikan sandi',
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    color: AppColors.muted,
+            const SizedBox(height: AppSpacing.xxl),
+            AppCard(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const FieldLabel('Email'),
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.email],
+                    validator: (v) {
+                      final value = v?.trim() ?? '';
+                      if (value.isEmpty) return 'Email wajib diisi';
+                      if (!value.contains('@')) return 'Format email tidak valid';
+                      return null;
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'nama@email.com',
+                    ),
                   ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const FieldLabel('Kata sandi'),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: _obscure,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.password],
+                    onFieldSubmitted: (_) => _submit(),
+                    validator: (v) =>
+                        (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
+                    decoration: InputDecoration(
+                      hintText: 'Kata sandi',
+                      errorText: _error,
+                      suffixIcon: IconButton(
+                        tooltip: _obscure
+                            ? 'Tampilkan sandi'
+                            : 'Sembunyikan sandi',
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: AppColors.muted,
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  ElevatedButton(
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Masuk'),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Masuk'),
-            ),
-            const SizedBox(height: 12),
             TextButton(
               onPressed: () => Navigator.pushReplacement(
                 context,
@@ -152,88 +160,44 @@ class _LoginScreenState extends State<LoginScreen> {
               child: const Text('Belum punya akun? Daftar'),
             ),
             if (AppConfig.demoMode) ...[
-              const SizedBox(height: 16),
-              _DemoAdminHint(
-                onFill: () => setState(() {
-                  _email.text = AppConfig.demoAdminEmail;
-                  _password.text = AppConfig.demoAdminPassword;
-                  _error = null;
-                }),
+              const SizedBox(height: AppSpacing.xs),
+              InfoBanner(
+                tone: InfoTone.warning,
+                icon: Icons.admin_panel_settings_outlined,
+                title: 'Akun admin demo',
+                message:
+                    '${AppConfig.demoAdminEmail} · ${AppConfig.demoAdminPassword}',
+                action: TextButton.icon(
+                  onPressed: () => setState(() {
+                    _email.text = AppConfig.demoAdminEmail;
+                    _password.text = AppConfig.demoAdminPassword;
+                    _error = null;
+                  }),
+                  icon: const Icon(Icons.content_paste_rounded, size: 15),
+                  label: const Text('Isi otomatis'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.accentInk,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontFamily: AppText.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.lg),
             const Center(
               child: Text(
                 'Versi pengembangan: akun disimpan di perangkat ini saja.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: AppColors.muted),
+                style: AppText.caption,
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Petunjuk akun admin contoh. Hanya tampil selama [AppConfig.demoMode] dan
-/// dihapus bersama akunnya pada Langkah 4.
-class _DemoAdminHint extends StatelessWidget {
-  const _DemoAdminHint({required this.onFill});
-
-  final VoidCallback onFill;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF6D6A8)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.admin_panel_settings_outlined,
-                size: 16,
-                color: Color(0xFFB4741C),
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'Akun admin demo',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF7A4E10),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            '${AppConfig.demoAdminEmail} · ${AppConfig.demoAdminPassword}',
-            style: TextStyle(fontSize: 12, color: Color(0xFF7A4E10)),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: onFill,
-              icon: const Icon(Icons.content_paste_rounded, size: 15),
-              label: const Text('Isi otomatis'),
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFB4741C),
-                textStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

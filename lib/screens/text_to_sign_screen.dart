@@ -45,11 +45,17 @@ class _TextToSignScreenState extends State<TextToSignScreen> {
       body: ListenableBuilder(
         listenable: AppData.instance,
         builder: (context, _) {
-          final found =
-              _searched.isEmpty ? null : AppData.instance.findWord(_searched);
+          final found = _searched.isEmpty
+              ? null
+              : AppData.instance.findWord(_searched);
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              AppSpacing.sm,
+              AppSpacing.screen,
+              AppSpacing.xxl,
+            ),
             children: [
               const FieldLabel('Ketik kata yang ingin dilihat gerakannya'),
               Row(
@@ -59,30 +65,40 @@ class _TextToSignScreenState extends State<TextToSignScreen> {
                       controller: _controller,
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _search(),
-                      decoration: const InputDecoration(hintText: 'Contoh: makan'),
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: makan',
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: AppColors.muted,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: _search,
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(76, 52),
+                  const SizedBox(width: AppSpacing.sm),
+                  SizedBox(
+                    height: 56,
+                    child: FilledButton(
+                      onPressed: _search,
+                      child: const Text('Cari'),
                     ),
-                    child: const Text('Cari'),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               if (_searched.isEmpty)
-                const _Hint('Masukkan kata, lalu tekan Cari untuk melihat referensi gerakannya.')
+                const _Hint(
+                  'Masukkan kata, lalu tekan Cari untuk melihat referensi '
+                  'gerakannya.',
+                )
               else if (found == null)
                 _Hint('Referensi gerakan untuk "$_searched" belum tersedia.')
               else
                 _ResultCard(word: found, onRelated: (w) => _search(w)),
-              const SizedBox(height: 16),
-              const Text(
-                'Catatan: ini referensi gerakan, bukan terjemahan otomatis kalimat penuh.',
-                style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.4),
+              const SizedBox(height: AppSpacing.lg),
+              const InfoBanner(
+                message:
+                    'Catatan: ini referensi gerakan, bukan terjemahan '
+                    'otomatis kalimat penuh.',
               ),
             ],
           );
@@ -99,11 +115,11 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: AppColors.muted, height: 1.4),
+        style: AppText.body.copyWith(fontSize: 13, color: AppColors.muted),
       ),
     );
   }
@@ -125,50 +141,41 @@ class _ResultCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppCard(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const MediaPlaceholder(caption: 'Referensi gerakan', height: 180),
-              const SizedBox(height: 14),
-              Text(
-                word.word.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primaryDeep,
-                ),
+              const MediaPlaceholder(
+                caption: 'Referensi gerakan',
+                height: 180,
               ),
-              const SizedBox(height: 6),
-              Text(word.meaning, style: const TextStyle(fontSize: 14, height: 1.4)),
-              const SizedBox(height: 10),
-              Text(
-                'Kategori: ${word.category}',
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.lg),
+              Text(word.word, style: AppText.title),
+              const SizedBox(height: AppSpacing.xs),
+              Text(word.meaning, style: AppText.body.copyWith(fontSize: 14)),
+              const SizedBox(height: AppSpacing.md),
+              TagPill.neutral(word.category),
             ],
           ),
         ),
         if (related.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text('Kata terkait',
-              style: TextStyle(fontSize: 12, color: AppColors.muted)),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader('Kata terkait'),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               for (final w in related)
                 ActionChip(
-                  label: Text(w.word.toUpperCase()),
+                  label: Text(w.word),
                   backgroundColor: AppColors.primarySoft,
                   side: BorderSide.none,
                   shape: const StadiumBorder(),
                   labelStyle: const TextStyle(
+                    fontFamily: AppText.fontFamily,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDeep,
+                    color: AppColors.primary,
                   ),
                   onPressed: () => onRelated(w.word),
                 ),

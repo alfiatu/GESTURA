@@ -75,37 +75,37 @@ class AppData extends ChangeNotifier {
   final List<HistoryEntry> _history = [
     HistoryEntry(
       id: 1,
-      word: 'TERIMA KASIH',
+      word: 'Terima Kasih',
       confidence: 92,
       time: DateTime(2026, 10, 17, 18, 8),
     ),
     HistoryEntry(
       id: 2,
-      word: 'MAKAN',
+      word: 'Makan',
       confidence: 88,
       time: DateTime(2026, 10, 17, 17, 52),
     ),
     HistoryEntry(
       id: 3,
-      word: 'SELAMAT PAGI',
+      word: 'Selamat Pagi',
       confidence: 95,
       time: DateTime(2026, 10, 16, 9, 14),
     ),
     HistoryEntry(
       id: 4,
-      word: 'TOLONG',
+      word: 'Tolong',
       confidence: 81,
       time: DateTime(2026, 10, 15, 20, 31),
     ),
     HistoryEntry(
       id: 5,
-      word: 'MINUM',
+      word: 'Minum',
       confidence: 90,
       time: DateTime(2026, 10, 15, 20, 5),
     ),
     HistoryEntry(
       id: 6,
-      word: 'MAAF',
+      word: 'Maaf',
       confidence: 77,
       time: DateTime(2026, 10, 14, 11, 47),
     ),

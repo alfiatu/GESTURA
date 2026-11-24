@@ -41,8 +41,9 @@ class ManageUsersScreen extends StatelessWidget {
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Batal'),
             ),
-            FilledButton(
+            TextButton(
               onPressed: () => Navigator.pop(context, true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
               child: const Text('Hapus'),
             ),
           ],
@@ -115,13 +116,10 @@ class ManageUsersScreen extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(title: const Text('Kelola Pengguna')),
             body: const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Halaman ini hanya untuk akun admin.',
-                  style: TextStyle(color: AppColors.muted),
-                  textAlign: TextAlign.center,
-                ),
+              child: EmptyState(
+                icon: Icons.lock_outline_rounded,
+                title: 'Akses ditolak',
+                message: 'Halaman ini hanya untuk akun admin.',
               ),
             ),
           );
@@ -132,14 +130,12 @@ class ManageUsersScreen extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(title: const Text('Kelola Pengguna')),
             body: const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Backend autentikasi saat ini belum mendukung pengelolaan '
-                  'pengguna. Fitur ini aktif setelah Firebase terpasang.',
-                  style: TextStyle(color: AppColors.muted, height: 1.5),
-                  textAlign: TextAlign.center,
-                ),
+              child: EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: 'Belum tersedia',
+                message:
+                    'Backend autentikasi saat ini belum mendukung pengelolaan '
+                    'pengguna. Fitur ini aktif setelah Firebase terpasang.',
               ),
             ),
           );
@@ -150,34 +146,20 @@ class ManageUsersScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(title: const Text('Kelola Pengguna')),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              AppSpacing.sm,
+              AppSpacing.screen,
+              AppSpacing.xl,
+            ),
             children: [
-              AppCard(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.info_outline_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '${users.length} akun tersimpan di perangkat ini. '
-                        'Member dapat memakai favorit; admin dapat mengelola '
-                        'kosakata dan pengguna.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.45,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              InfoBanner(
+                message:
+                    '${users.length} akun tersimpan di perangkat ini. Member '
+                    'dapat memakai favorit; admin dapat mengelola kosakata dan '
+                    'pengguna.',
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               for (final user in users) ...[
                 _UserCard(
                   user: user,
@@ -185,7 +167,7 @@ class ManageUsersScreen extends StatelessWidget {
                   onAction: (action) =>
                       _runAction(context, directory, user, action),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.sm),
               ],
             ],
           ),
@@ -211,7 +193,12 @@ class _UserCard extends StatelessWidget {
     final isAdmin = user.isAdmin;
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+      ),
       child: Row(
         children: [
           Container(
@@ -219,18 +206,19 @@ class _UserCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isAdmin ? AppColors.primary : AppColors.primaryEdge,
+              color: isAdmin ? AppColors.primary : AppColors.primarySoft,
             ),
             alignment: Alignment.center,
             child: Text(
               user.initials,
               style: TextStyle(
-                color: isAdmin ? Colors.white : AppColors.primaryDeep,
+                fontFamily: AppText.fontFamily,
+                color: isAdmin ? Colors.white : AppColors.primary,
                 fontWeight: FontWeight.w800,
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,32 +228,28 @@ class _UserCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         user.name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                        ),
+                        style: AppText.bodyStrong,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (isMe) ...[
                       const SizedBox(width: 6),
-                      const TagPill('Kamu', background: AppColors.primarySoft,
-                          foreground: AppColors.primaryDeep),
+                      const TagPill.neutral('Kamu'),
                     ],
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Text(
                   user.email,
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                  style: AppText.caption,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
-                TagPill(
-                  user.role.label,
-                  background: isAdmin ? AppColors.accent : AppColors.primaryEdge,
-                  foreground: AppColors.primaryDeep,
-                ),
+                if (isAdmin)
+                  const TagPill('Admin', background: AppColors.primarySoft,
+                      foreground: AppColors.primary)
+                else
+                  const TagPill.neutral('Member'),
               ],
             ),
           ),

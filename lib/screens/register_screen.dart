@@ -68,92 +68,118 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screen,
+            AppSpacing.sm,
+            AppSpacing.screen,
+            AppSpacing.xxl,
+          ),
           children: [
-            const FieldLabel('Nama lengkap'),
-            TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              validator: (v) {
-                final value = v?.trim() ?? '';
-                if (value.isEmpty) return 'Nama wajib diisi';
-                if (value.length < 3) return 'Nama minimal 3 karakter';
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            const FieldLabel('Email'),
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.email],
-              validator: (v) {
-                final value = v?.trim() ?? '';
-                if (value.isEmpty) return 'Email wajib diisi';
-                if (!value.contains('@') || !value.contains('.')) {
-                  return 'Format email tidak valid';
-                }
-                return null;
-              },
-              decoration: const InputDecoration(hintText: 'nama@email.com'),
-            ),
-            const SizedBox(height: 16),
-            const FieldLabel('Kata sandi'),
-            TextFormField(
-              controller: _password,
-              obscureText: _obscure,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.newPassword],
-              validator: (v) {
-                if (v == null || v.isEmpty) return 'Kata sandi wajib diisi';
-                if (v.length < 6) return 'Minimal 6 karakter';
-                return null;
-              },
-              decoration: InputDecoration(
-                hintText: 'Minimal 6 karakter',
-                errorText: _error,
-                suffixIcon: IconButton(
-                  tooltip: _obscure ? 'Tampilkan sandi' : 'Sembunyikan sandi',
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    color: AppColors.muted,
-                  ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
+            Text(
+              'Buat akun untuk menyimpan favorit dan riwayat.',
+              style: AppText.body.copyWith(
+                fontSize: 13,
+                color: AppColors.muted,
               ),
             ),
-            const SizedBox(height: 16),
-            const FieldLabel('Ulangi kata sandi'),
-            TextFormField(
-              controller: _confirm,
-              obscureText: _obscure,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
-              validator: (v) {
-                if (v == null || v.isEmpty) return 'Ulangi kata sandi';
-                if (v != _password.text) return 'Kata sandi tidak sama';
-                return null;
-              },
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+            const SizedBox(height: AppSpacing.lg),
+            AppCard(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const FieldLabel('Nama lengkap'),
+                  TextFormField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    validator: (v) {
+                      final value = v?.trim() ?? '';
+                      if (value.isEmpty) return 'Nama wajib diisi';
+                      if (value.length < 3) return 'Nama minimal 3 karakter';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const FieldLabel('Email'),
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.email],
+                    validator: (v) {
+                      final value = v?.trim() ?? '';
+                      if (value.isEmpty) return 'Email wajib diisi';
+                      if (!value.contains('@') || !value.contains('.')) {
+                        return 'Format email tidak valid';
+                      }
+                      return null;
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'nama@email.com',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const FieldLabel('Kata sandi'),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: _obscure,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.newPassword],
+                    validator: (v) {
+                      if (v == null || v.isEmpty) {
+                        return 'Kata sandi wajib diisi';
+                      }
+                      if (v.length < 6) return 'Minimal 6 karakter';
+                      return null;
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Minimal 6 karakter',
+                      errorText: _error,
+                      suffixIcon: IconButton(
+                        tooltip: _obscure
+                            ? 'Tampilkan sandi'
+                            : 'Sembunyikan sandi',
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: AppColors.muted,
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
                       ),
-                    )
-                  : const Text('Buat Akun'),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const FieldLabel('Ulangi kata sandi'),
+                  TextFormField(
+                    controller: _confirm,
+                    obscureText: _obscure,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _submit(),
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Ulangi kata sandi';
+                      if (v != _password.text) return 'Kata sandi tidak sama';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  ElevatedButton(
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Buat Akun'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
             TextButton(
               onPressed: () => Navigator.pushReplacement(
                 context,

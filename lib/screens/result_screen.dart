@@ -31,75 +31,68 @@ class _ResultScreenState extends State<ResultScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Hasil Terjemahan')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screen,
+          AppSpacing.sm,
+          AppSpacing.screen,
+          AppSpacing.xxl,
+        ),
         children: [
           const MediaPlaceholder(
             caption: 'Gambar input',
             height: 190,
             showPlay: false,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           AppCard(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Hasil pengenalan',
-                        style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                    Text(formatDateTime(r.time),
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                    const Expanded(
+                      child: Text('HASIL PENGENALAN', style: AppText.overline),
+                    ),
+                    Text(formatDateTime(r.time), style: AppText.caption),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  r.word,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primaryDeep,
-                  ),
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.xs),
+                Text(r.word, style: AppText.display),
+                const SizedBox(height: AppSpacing.lg),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Tingkat keyakinan',
-                        style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                    Text('${r.confidence}%',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w800)),
+                    const Expanded(
+                      child: Text('Tingkat keyakinan', style: AppText.label),
+                    ),
+                    Text(
+                      '${r.confidence}%',
+                      style: AppText.bodyStrong,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: r.confidence / 100,
-                    minHeight: 10,
+                    minHeight: 8,
                     color: AppColors.primary,
                     backgroundColor: AppColors.primarySoft,
                   ),
                 ),
                 if (r.alternatives.isNotEmpty) ...[
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 14),
-                    child: Divider(height: 1, color: AppColors.border),
-                  ),
-                  const Text('Kemungkinan lain',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                  const SizedBox(height: 6),
+                  const Divider(height: AppSpacing.xxl),
+                  const Text('KEMUNGKINAN LAIN', style: AppText.overline),
+                  const SizedBox(height: AppSpacing.sm),
                   Wrap(
-                    spacing: 16,
-                    runSpacing: 4,
+                    spacing: AppSpacing.lg,
+                    runSpacing: AppSpacing.xs,
                     children: [
                       for (final alt in r.alternatives)
                         Text(
                           '${alt.key} ${alt.value}%',
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w700),
+                          style: AppText.bodyStrong.copyWith(fontSize: 14),
                         ),
                     ],
                   ),
@@ -107,12 +100,13 @@ class _ResultScreenState extends State<ResultScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          ElevatedButton(
+          const SizedBox(height: AppSpacing.xl),
+          ElevatedButton.icon(
             onPressed: _saved ? null : _save,
-            child: Text(_saved ? 'Tersimpan' : 'Simpan ke Riwayat'),
+            icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+            label: Text(_saved ? 'Tersimpan' : 'Simpan ke Riwayat'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           OutlinedButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Terjemahkan Lagi'),

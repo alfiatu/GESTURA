@@ -31,6 +31,15 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _signOut(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await authRepository.signOut();
+    if (!context.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Kamu sekarang sebagai tamu.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -41,70 +50,78 @@ class ProfileScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(title: const Text('Profil & Akun')),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              AppSpacing.sm,
+              AppSpacing.screen,
+              AppSpacing.xxl,
+            ),
             children: [
               _IdentityCard(user: user),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.xl),
               if (user.isGuest)
-                _GuestActions()
-              else
+                const _GuestActions()
+              else ...[
+                const SectionHeader('Akun'),
                 AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
                       ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        leading: const IconBadge(
                           Icons.favorite_border_rounded,
-                          color: AppColors.primary,
+                          size: 38,
+                          radius: 12,
+                          background: AppColors.dangerSoft,
+                          foreground: AppColors.danger,
                         ),
                         title: const Text('Kosakata favorit'),
                         subtitle: const Text(
                           'Kata yang kamu tandai untuk dipelajari lagi',
-                          style: TextStyle(fontSize: 12),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _openFavorites(context),
                       ),
-                      const Divider(height: 1, color: AppColors.border),
+                      const Divider(height: 1),
                       ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        leading: const IconBadge(
                           Icons.logout_rounded,
-                          color: AppColors.danger,
+                          size: 38,
+                          radius: 12,
+                          background: AppColors.bg,
+                          foreground: AppColors.muted,
                         ),
-                        title: const Text(
-                          'Keluar',
-                          style: TextStyle(color: AppColors.danger),
-                        ),
-                        onTap: () async {
-                          await authRepository.signOut();
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              const SnackBar(
-                                content: Text('Kamu sekarang sebagai tamu.'),
-                              ),
-                            );
-                        },
+                        title: const Text('Keluar'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _signOut(context),
                       ),
                     ],
                   ),
                 ),
+              ],
               if (user.isAdmin) ...[
-                const SizedBox(height: 16),
-                const _SectionLabel('Panel Admin'),
+                const SizedBox(height: AppSpacing.xl),
+                const SectionHeader('Panel Admin'),
                 AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    leading: const IconBadge(
                       Icons.admin_panel_settings_rounded,
-                      color: AppColors.primary,
+                      size: 38,
+                      radius: 12,
                     ),
                     title: const Text('Buka Panel Admin'),
                     subtitle: const Text(
                       'Kelola kosakata, pengguna, dan status sistem',
-                      style: TextStyle(fontSize: 12),
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.push(
@@ -114,14 +131,12 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
               Center(
                 child: Text(
-                  '${AppConfig.appName} ${AppConfig.version} (${AppConfig.buildLabel})',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.muted,
-                  ),
+                  '${AppConfig.appName} ${AppConfig.version} '
+                  '(${AppConfig.buildLabel})',
+                  style: AppText.caption,
                 ),
               ),
             ],
@@ -139,34 +154,43 @@ class _IdentityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(18),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primary, AppColors.primaryDeep],
+        ),
+      ),
       child: Row(
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: 60,
+            height: 60,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: user.isGuest ? AppColors.primaryEdge : AppColors.primary,
+              color: Colors.white.withValues(alpha: 0.16),
             ),
             alignment: Alignment.center,
             child: user.isGuest
                 ? const Icon(
                     Icons.person_outline_rounded,
-                    size: 32,
-                    color: AppColors.primaryDeep,
+                    size: 30,
+                    color: Colors.white,
                   )
                 : Text(
                     user.initials,
                     style: const TextStyle(
+                      fontFamily: AppText.fontFamily,
                       color: Colors.white,
-                      fontSize: 22,
+                      fontSize: 20,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,23 +198,33 @@ class _IdentityCard extends StatelessWidget {
                 Text(
                   user.name,
                   style: const TextStyle(
+                    fontFamily: AppText.fontFamily,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
+                    letterSpacing: -0.3,
+                    color: Colors.white,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
                 if (user.email.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     user.email,
                     style: const TextStyle(
+                      fontFamily: AppText.fontFamily,
                       fontSize: 12,
-                      color: AppColors.muted,
+                      color: Color(0xCCFFFFFF),
                     ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
-                const SizedBox(height: 8),
-                CategoryPill(user.role.label),
+                const SizedBox(height: AppSpacing.sm),
+                if (!user.isGuest)
+                  TagPill(
+                    user.role.label,
+                    background: Colors.white.withValues(alpha: 0.18),
+                    foreground: Colors.white,
+                  ),
               ],
             ),
           ),
@@ -201,80 +235,38 @@ class _IdentityCard extends StatelessWidget {
 }
 
 class _GuestActions extends StatelessWidget {
+  const _GuestActions();
+
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Kamu memakai Gestura sebagai tamu',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.ink,
-                ),
-              ),
-              SizedBox(height: 6),
-              Text(
-                'Penerjemah dan kamus tetap bisa dipakai. Riwayat hanya tersimpan '
-                'selama aplikasi terbuka, dan favorit butuh akun member.',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: AppColors.muted,
-                ),
-              ),
-            ],
-          ),
+        const InfoBanner(
+          icon: Icons.person_outline_rounded,
+          title: 'Kamu memakai Gestura sebagai tamu',
+          message:
+              'Penerjemah dan kamus tetap bisa dipakai. Riwayat hanya '
+              'tersimpan selama aplikasi terbuka, dan favorit butuh akun '
+              'member.',
         ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LoginScreen()),
-            ),
-            child: const Text('Masuk'),
+        const SizedBox(height: AppSpacing.lg),
+        ElevatedButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
           ),
+          child: const Text('Masuk'),
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const RegisterScreen()),
-            ),
-            child: const Text('Daftar sebagai Member'),
+        const SizedBox(height: AppSpacing.md),
+        OutlinedButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const RegisterScreen()),
           ),
+          child: const Text('Daftar sebagai Member'),
         ),
       ],
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          color: AppColors.muted,
-          letterSpacing: 0.4,
-        ),
-      ),
     );
   }
 }
