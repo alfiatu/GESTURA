@@ -46,40 +46,36 @@ class HomeScreen extends StatelessWidget {
           ],
           const SizedBox(height: AppSpacing.xxl),
           const SectionHeader('Jelajahi'),
-          GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: AppSpacing.md,
-            crossAxisSpacing: AppSpacing.md,
-            childAspectRatio: 1.4,
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              _MenuTile(
-                icon: Icons.menu_book_rounded,
-                label: 'Kamus Bisindo',
-                hint: 'Huruf & kata',
-                onTap: () => onSelectTab(1),
-              ),
-              _MenuTile(
-                icon: Icons.translate_rounded,
-                label: 'Teks ke Isyarat',
-                hint: 'Ketik lalu lihat',
-                onTap: () => _push(context, const TextToSignScreen()),
-              ),
-              _MenuTile(
-                icon: Icons.history_rounded,
-                label: 'Riwayat',
-                hint: 'Hasil terjemahan',
-                onTap: () => onSelectTab(2),
-              ),
-              _MenuTile(
-                icon: Icons.person_outline_rounded,
-                label: 'Profil & Akun',
-                hint: 'Favorit & peran',
-                onTap: () => _push(context, const ProfileScreen()),
-              ),
-            ],
+          // Tinggi kartu mengikuti isinya (bukan rasio tetap) supaya label
+          // yang membungkus dua baris tidak overflow di layar sempit.
+          _MenuRow(
+            left: _MenuTile(
+              icon: Icons.menu_book_rounded,
+              label: 'Kamus Bisindo',
+              hint: 'Huruf & kata',
+              onTap: () => onSelectTab(1),
+            ),
+            right: _MenuTile(
+              icon: Icons.translate_rounded,
+              label: 'Teks ke Isyarat',
+              hint: 'Ketik lalu lihat',
+              onTap: () => _push(context, const TextToSignScreen()),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _MenuRow(
+            left: _MenuTile(
+              icon: Icons.history_rounded,
+              label: 'Riwayat',
+              hint: 'Hasil terjemahan',
+              onTap: () => onSelectTab(2),
+            ),
+            right: _MenuTile(
+              icon: Icons.person_outline_rounded,
+              label: 'Profil & Akun',
+              hint: 'Favorit & peran',
+              onTap: () => _push(context, const ProfileScreen()),
+            ),
           ),
           const SizedBox(height: AppSpacing.xxl),
           const SectionHeader('Tentang Bisindo'),
@@ -295,17 +291,34 @@ class _MenuTile extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconBadge(icon, size: 38, radius: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: AppText.bodyStrong),
-              const SizedBox(height: 1),
-              Text(hint, style: AppText.caption),
-            ],
-          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(label, style: AppText.bodyStrong),
+          const SizedBox(height: 1),
+          Text(hint, style: AppText.caption),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dua kartu menu berdampingan dengan tinggi sama, mengikuti kartu tertinggi.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.left, required this.right});
+
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: left),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(child: right),
         ],
       ),
     );

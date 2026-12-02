@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -97,11 +98,20 @@ class _CameraScreenState extends State<CameraScreen>
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Gagal membuka kamera/deteksi tangan: $error';
+        _error = _cameraSupported
+            ? 'Gagal membuka kamera/deteksi tangan: $error'
+            : 'Kamera hanya tersedia di aplikasi Android. Versi desktop ini '
+                  'untuk pratinjau antarmuka, jadi pengenalan isyarat tidak '
+                  'berjalan di sini.';
         _initializing = false;
       });
     }
   }
+
+  /// Plugin kamera hanya punya implementasi Android/iOS; build desktop dipakai
+  /// untuk pratinjau UI sehingga layar ini menjelaskan keterbatasannya.
+  static bool get _cameraSupported =>
+      defaultTargetPlatform == TargetPlatform.android;
 
   /// Membuka (atau membuka ulang) kamera dan mulai mengirim frame ke service.
   Future<void> _openCamera(CameraDescription description) async {
@@ -365,7 +375,10 @@ class _CameraScreenState extends State<CameraScreen>
                 child: CircularProgressIndicator(color: AppColors.primaryOnDark),
               )
             : _error != null
-            ? _CameraError(message: _error!, onRetry: _retry)
+            ? _CameraError(
+                message: _error!,
+                onRetry: _cameraSupported ? _retry : null,
+              )
             : Column(
                 children: [
                   _StatusBar(
@@ -795,10 +808,10 @@ class _PredictionCard extends StatelessWidget {
 }
 
 class _CameraError extends StatelessWidget {
-  const _CameraError({required this.message, required this.onRetry});
+  const _CameraError({required this.message, this.onRetry});
 
   final String message;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -824,16 +837,18 @@ class _CameraError extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Coba lagi'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: AppColors.cameraBorder),
+            if (onRetry != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Coba lagi'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: AppColors.cameraBorder),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
