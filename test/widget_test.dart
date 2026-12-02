@@ -8,7 +8,32 @@ void main() {
 
     expect(find.text('Gestura'), findsOneWidget);
     expect(find.text('Mulai Menerjemahkan'), findsOneWidget);
-    expect(find.text('Kamus'), findsOneWidget);
+    expect(find.text('Kamus'), findsWidgets);
     expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('kembali dari tab lain menuju Beranda', (tester) async {
+    await tester.pumpWidget(const GesturaApp());
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Riwayat'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // PopScope menahan aplikasi agar tidak tertutup dari tab Riwayat.
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
   });
 }

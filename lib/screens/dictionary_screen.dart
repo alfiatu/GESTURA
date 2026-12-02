@@ -79,7 +79,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                 ),
               ),
               SizedBox(
-                height: 40,
+                height: 44,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(
@@ -122,7 +122,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                           AppSpacing.screen,
                           0,
                           AppSpacing.screen,
-                          96,
+                          AppSpacing.xxl,
                         ),
                         itemCount: items.length,
                         separatorBuilder: (_, _) =>
@@ -139,7 +139,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                             ),
                             child: Row(
                               children: [
-                                const RingThumb(),
+                                RingThumb(label: wordMonogram(w.word)),
                                 const SizedBox(width: AppSpacing.md),
                                 Expanded(
                                   child: Column(
@@ -152,6 +152,14 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                                     ],
                                   ),
                                 ),
+                                if (AppData.instance.isFavorite(w.id)) ...[
+                                  const Icon(
+                                    Icons.favorite_rounded,
+                                    size: 16,
+                                    color: AppColors.danger,
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                ],
                                 const Icon(
                                   Icons.chevron_right_rounded,
                                   color: AppColors.muted,
@@ -191,7 +199,7 @@ class _FilterChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.pill),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.pill),
             border: Border.all(

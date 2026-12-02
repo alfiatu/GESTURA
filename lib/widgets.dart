@@ -374,13 +374,34 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// Kotak kecil berisi lingkaran, sebagai placeholder gambar gerakan di daftar.
+/// Huruf penanda untuk sebuah kata.
+///
+/// Riwayat kamera memakai format "HURUF A", jadi huruf terakhir yang dipakai
+/// agar badge menampilkan huruf isyarat, bukan huruf H.
+String wordMonogram(String word) {
+  final trimmed = word.trim();
+  if (trimmed.isEmpty) return '?';
+  final parts = trimmed.split(RegExp(r'\s+'));
+  final source = parts.length > 1 && parts.first.toUpperCase() == 'HURUF'
+      ? parts.last
+      : trimmed;
+  return source.characters.first.toUpperCase();
+}
+
+/// Kotak kecil sebagai penanda kosakata.
+///
+/// Tanpa [label] tampil sebagai lingkaran (placeholder gambar gerakan). Bila
+/// [label] diisi, huruf pertama kata ditampilkan agar daftar lebih mudah
+/// dipindai tanpa memuat gambar.
 class RingThumb extends StatelessWidget {
-  const RingThumb({super.key, this.size = 48});
+  const RingThumb({super.key, this.size = 48, this.label});
   final double size;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
+    final label = this.label;
+
     return Container(
       width: size,
       height: size,
@@ -389,14 +410,24 @@ class RingThumb extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       alignment: Alignment.center,
-      child: Container(
-        width: size * 0.44,
-        height: size * 0.44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.primary, width: 2.5),
-        ),
-      ),
+      child: label == null
+          ? Container(
+              width: size * 0.44,
+              height: size * 0.44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.primary, width: 2.5),
+              ),
+            )
+          : Text(
+              label,
+              style: TextStyle(
+                fontFamily: AppText.fontFamily,
+                fontSize: size * 0.36,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
+            ),
     );
   }
 }

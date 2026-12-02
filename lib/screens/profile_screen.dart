@@ -5,6 +5,7 @@ import '../core/auth/auth_service.dart';
 import '../core/auth/auth_user.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'about_screen.dart';
 import 'admin_screen.dart';
 import 'favorites_screen.dart';
 import 'login_screen.dart';
@@ -48,7 +49,7 @@ class ProfileScreen extends StatelessWidget {
         final user = authRepository.currentUser;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Profil & Akun')),
+          appBar: AppBar(title: const Text('Akun')),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screen,
@@ -98,6 +99,7 @@ class ProfileScreen extends StatelessWidget {
                           foreground: AppColors.muted,
                         ),
                         title: const Text('Keluar'),
+                        subtitle: const Text('Akhiri sesi di perangkat ini'),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _signOut(context),
                       ),
@@ -131,6 +133,32 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: AppSpacing.xl),
+              const SectionHeader('Lainnya'),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  leading: const IconBadge(
+                    Icons.info_outline_rounded,
+                    size: 38,
+                    radius: 12,
+                    background: AppColors.bg,
+                    foreground: AppColors.muted,
+                  ),
+                  title: const Text('Tentang aplikasi'),
+                  subtitle: const Text(
+                    'Deskripsi, pengembang, dan catatan versi',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AboutScreen()),
+                  ),
+                ),
+              ),
               const SizedBox(height: AppSpacing.xxl),
               Center(
                 child: Text(
@@ -218,6 +246,17 @@ class _IdentityCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
+                if (user.isGuest) ...[
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Belum masuk ke akun',
+                    style: TextStyle(
+                      fontFamily: AppText.fontFamily,
+                      fontSize: 12,
+                      color: Color(0xCCFFFFFF),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 if (!user.isGuest)
                   TagPill(
@@ -264,7 +303,7 @@ class _GuestActions extends StatelessWidget {
             context,
             MaterialPageRoute(builder: (_) => const RegisterScreen()),
           ),
-          child: const Text('Daftar sebagai Member'),
+          child: const Text('Buat akun'),
         ),
       ],
     );

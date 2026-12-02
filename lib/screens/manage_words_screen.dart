@@ -157,7 +157,7 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                             padding: const EdgeInsets.all(AppSpacing.md),
                             child: Row(
                               children: [
-                                const RingThumb(),
+                                RingThumb(label: wordMonogram(w.word)),
                                 const SizedBox(width: AppSpacing.md),
                                 Expanded(
                                   child: Column(

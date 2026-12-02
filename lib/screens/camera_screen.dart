@@ -352,6 +352,10 @@ class _CameraScreenState extends State<CameraScreen>
       appBar: AppBar(
         backgroundColor: AppColors.cameraBg,
         foregroundColor: Colors.white,
+        // Tema global memakai ikon gelap untuk AppBar terang. Di layar kamera
+        // ikon harus putih, termasuk tombol aksi di kanan.
+        iconTheme: const IconThemeData(color: Colors.white),
+        actionsIconTheme: const IconThemeData(color: Colors.white),
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: const Text('Penerjemah Abjad'),
         titleTextStyle: const TextStyle(
@@ -379,16 +383,38 @@ class _CameraScreenState extends State<CameraScreen>
                 message: _error!,
                 onRetry: _cameraSupported ? _retry : null,
               )
-            : Column(
-                children: [
-                  _StatusBar(
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  // Di layar pendek (mis. ponsel kecil atau mode lanskap),
+                  // panel latihan tidak muat bersama pratinjau. Seluruh isi
+                  // dibuat dapat digulir agar tidak terjadi overflow.
+                  final compact = constraints.maxHeight < 520;
+                  final status = _StatusBar(
                     fps: _service.fps,
                     dropped: _service.droppedFrames,
                     sampleCount: _classifier.totalSamples,
-                  ),
-                  Expanded(child: _buildPreview()),
-                  _buildTrainingPanel(),
-                ],
+                  );
+
+                  if (compact) {
+                    return SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          status,
+                          SizedBox(height: 260, child: _buildPreview()),
+                          _buildTrainingPanel(),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      status,
+                      Expanded(child: _buildPreview()),
+                      _buildTrainingPanel(),
+                    ],
+                  );
+                },
               ),
       ),
     );
