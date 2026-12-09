@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../core/auth/auth_service.dart';
 import '../data_store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'login_screen.dart';
 import 'word_detail_screen.dart';
 
 class FavoritesScreen extends StatelessWidget {
@@ -10,13 +12,35 @@ class FavoritesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Kosakata Favorit')),
       body: ListenableBuilder(
-        listenable: AppData.instance,
+        listenable: Listenable.merge([AppData.instance, authRepository]),
         builder: (context, _) {
-          final items = AppData.instance.favorites;
+          final isGuest = authRepository.currentUser.isGuest;
+          if (isGuest) {
+            return Center(
+              child: EmptyState(
+                icon: Icons.favorite_border_rounded,
+                title: 'Kosakata Favorit',
+                message:
+                    'Masuk sebagai member untuk menandai dan menyimpan '
+                    'kosakata pilihanmu.',
+                action: FilledButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  ),
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  label: const Text('Masuk atau Daftar'),
+                ),
+              ),
+            );
+          }
 
+          final items = AppData.instance.favorites;
           if (items.isEmpty) {
             return const Center(
               child: EmptyState(
@@ -55,12 +79,12 @@ class FavoritesScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const IconBadge(
+                    IconBadge(
                       Icons.favorite_rounded,
                       size: 40,
                       radius: 12,
-                      background: AppColors.dangerSoft,
-                      foreground: AppColors.danger,
+                      background: p.dangerSoft,
+                      foreground: p.dangerInk,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -69,18 +93,41 @@ class FavoritesScreen extends StatelessWidget {
                         children: [
                           Text(word.word, style: AppText.bodyStrong),
                           const SizedBox(height: 2),
-                          Text(word.category, style: AppText.caption),
+                          Text(
+                            word.meaning.isEmpty
+                                ? word.category
+                                : '${word.category} · ${word.meaning}',
+                            style: AppText.caption.copyWith(color: p.muted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ],
                       ),
                     ),
                     IconButton(
                       tooltip: 'Hapus dari favorit',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
-                        color: AppColors.muted,
+                        color: p.muted,
                       ),
-                      onPressed: () =>
-                          AppData.instance.toggleFavorite(word.id),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await AppData.instance.toggleFavorite(word.id);
+                        } catch (error) {
+                          messenger
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  error is AppDataException
+                                      ? error.message
+                                      : 'Gagal mengubah favorit.',
+                                ),
+                              ),
+                            );
+                        }
+                      },
                     ),
                   ],
                 ),

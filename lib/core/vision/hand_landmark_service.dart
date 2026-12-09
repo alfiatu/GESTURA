@@ -10,13 +10,8 @@ import 'yuv420_to_rgba.dart';
 class HandLandmark {
   const HandLandmark({required this.x, required this.y, required this.z});
 
-  /// Koordinat horizontal relatif lebar frame (0..1).
   final double x;
-
-  /// Koordinat vertikal relatif tinggi frame (0..1).
   final double y;
-
-  /// Kedalaman relatif; nilainya lebih kecil saat tangan lebih dekat kamera.
   final double z;
 
   List<double> toList() => [x, y, z];
@@ -27,40 +22,46 @@ class HandLandmark {
       '${z.toStringAsFixed(3)})';
 }
 
-/// Hasil deteksi tangan untuk satu frame.
-///
-/// Frame tanpa tangan tetap dilaporkan (dengan [landmarks] kosong) supaya layar
-/// bisa menghapus overlay dan mengosongkan prediksi, bukan menampilkan hasil
-/// lama seolah-olah masih valid.
-class HandDetection {
-  const HandDetection({
+/// Satu tangan yang terdeteksi beserta 21 titiknya.
+class DetectedHand {
+  const DetectedHand({
     required this.landmarks,
     required this.handedness,
+  });
+
+  final List<HandLandmark> landmarks;
+  final String handedness;
+}
+
+/// Hasil deteksi tangan untuk satu frame (mendukung 1 maupun 2 tangan).
+class HandDetection {
+  const HandDetection({
+    required this.hands,
     required this.timestampMs,
   });
 
-  const HandDetection.empty(this.timestampMs)
-    : landmarks = const [],
-      handedness = '';
+  const HandDetection.empty(this.timestampMs) : hands = const [];
 
-  /// 21 titik tangan, kosong bila tidak ada tangan terdeteksi.
-  final List<HandLandmark> landmarks;
-
-  /// `Left` atau `Right` menurut model, kosong bila tidak ada tangan.
-  final String handedness;
+  /// Daftar tangan yang terdeteksi (0, 1, atau 2 tangan).
+  final List<DetectedHand> hands;
 
   final int timestampMs;
 
-  bool get hasHand => landmarks.length == 21;
+  bool get hasHand => hands.isNotEmpty;
+
+  int get handCount => hands.length;
+
+  /// Titik tangan pertama untuk kompatibilitas atau tampilan sederhana.
+  List<HandLandmark> get landmarks =>
+      hands.isNotEmpty ? hands.first.landmarks : const [];
+
+  String get handedness =>
+      hands.isNotEmpty ? hands.first.handedness : '';
 }
 
-/// Pembungkus tipis `HandLandmarker` resmi MediaPipe dalam mode live stream.
-///
-/// Tanggung jawab kelas ini hanya tiga: menyiapkan task sekali, mengubah frame
-/// kamera menjadi `VisionImage`, dan meneruskan hasil ke layar. Logika
-/// pengenalan huruf sengaja tidak ada di sini (lihat `SignClassifier`).
+/// Pembungkus tipis `HandLandmarker` MediaPipe dalam mode live stream (hingga 2 tangan).
 class HandLandmarkService {
-  HandLandmarkService({this.numHands = 1});
+  HandLandmarkService({this.numHands = 2});
 
   final int numHands;
 
@@ -75,26 +76,10 @@ class HandLandmarkService {
   bool _started = false;
   bool _failed = false;
 
-  int _resultsThisWindow = 0;
-  int _windowStartMs = 0;
-  double _fps = 0;
-
-  /// Deteksi per frame yang benar-benar dijalankan MediaPipe.
   Stream<HandDetection> get detections => _detections.stream;
-
-  /// Kegagalan runtime. Setelah error, layar perlu membuat service baru.
   Stream<Object> get errors => _errors.stream;
-
   bool get isReady => _task != null && !_failed;
 
-  /// Perkiraan jumlah frame yang selesai diproses per detik.
-  double get fps => _fps;
-
-  /// Frame yang diterima tetapi dilewati karena task masih sibuk.
-  int get droppedFrames => _task?.droppedFrames ?? 0;
-
-  /// Membuka task MediaPipe. Aman dipanggil sekali; panggilan berikutnya
-  /// diabaikan.
   Future<void> start() async {
     if (_started) return;
     _started = true;
@@ -111,8 +96,6 @@ class HandLandmarkService {
       );
       _task = task;
       _clock.start();
-      _windowStartMs = 0;
-      // Listener harus terpasang sebelum frame pertama dikirim.
       _subscription = task.results.listen(
         _handleResult,
         onError: _handleError,
@@ -125,11 +108,6 @@ class HandLandmarkService {
     }
   }
 
-  /// Mengirim satu frame kamera ke MediaPipe.
-  ///
-  /// Konversi YUV dilakukan malas lewat [VisionImage.deferred]: frame yang
-  /// langsung digantikan frame lebih baru tidak pernah dikonversi. Task sendiri
-  /// yang mengatur antrean, jadi pemanggil tidak perlu membatasi laju.
   void submit(CameraImage image, {required int rotationDegrees}) {
     final task = _task;
     if (task == null || _failed) return;
@@ -146,7 +124,6 @@ class HandLandmarkService {
     }
   }
 
-  /// Timestamp wajib naik ketat; dua frame bisa tiba pada milidetik yang sama.
   int _nextTimestamp() {
     final now = _clock.elapsedMilliseconds;
     _lastTimestamp = now > _lastTimestamp ? now : _lastTimestamp + 1;
@@ -190,40 +167,35 @@ class HandLandmarkService {
   }
 
   void _handleResult(HandLandmarkerResult result) {
-    _countFrame();
-    final hands = result.handLandmarks;
-    if (hands.isEmpty) {
+    final rawHands = result.handLandmarks;
+    if (rawHands.isEmpty) {
       _emit(HandDetection.empty(result.timestampMilliseconds ?? 0));
       return;
     }
-    final points = hands.first
-        .map((p) => HandLandmark(x: p.x, y: p.y, z: p.z))
-        .toList(growable: false);
-    if (points.length != 21) {
+
+    final detected = <DetectedHand>[];
+    for (var i = 0; i < rawHands.length; i++) {
+      final points = rawHands[i]
+          .map((p) => HandLandmark(x: p.x, y: p.y, z: p.z))
+          .toList(growable: false);
+      if (points.length != 21) continue;
+      final side = i < result.handedness.length && result.handedness[i].isNotEmpty
+          ? (result.handedness[i].first.categoryName ?? '')
+          : '';
+      detected.add(DetectedHand(landmarks: points, handedness: side));
+    }
+
+    if (detected.isEmpty) {
       _emit(HandDetection.empty(result.timestampMilliseconds ?? 0));
       return;
     }
-    final handedness = result.handedness.isNotEmpty
-        ? result.handedness.first.first.categoryName ?? ''
-        : '';
+
     _emit(
       HandDetection(
-        landmarks: points,
-        handedness: handedness,
+        hands: List.unmodifiable(detected),
         timestampMs: result.timestampMilliseconds ?? 0,
       ),
     );
-  }
-
-  void _countFrame() {
-    final now = _clock.elapsedMilliseconds;
-    _resultsThisWindow++;
-    final elapsed = now - _windowStartMs;
-    if (elapsed >= 1000) {
-      _fps = _resultsThisWindow * 1000 / elapsed;
-      _resultsThisWindow = 0;
-      _windowStartMs = now;
-    }
   }
 
   void _emit(HandDetection detection) {

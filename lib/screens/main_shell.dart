@@ -10,11 +10,9 @@ import 'profile_screen.dart';
 
 /// Kerangka utama: Beranda, Kamus, Kamera, Riwayat, dan Akun.
 ///
-/// Kamera berada di tengah karena merupakan aksi utama aplikasi. Walaupun
-/// tampil sebagai tab, [CameraScreen] **tidak** dimasukkan ke [IndexedStack]:
-/// layar itu hanya dibangun saat tab kamera dipilih, sehingga kamera dan
-/// MediaPipe benar-benar berhenti ketika pengguna pindah tab. Tab lain tetap
-/// mempertahankan posisi gulir dan state-nya.
+/// Memakai bar navigasi pil melayang dengan tab aktif berkapsul Navy
+/// sesuai gaya antarmuka modern. [CameraScreen] tetap hanya dibangun saat tab
+/// kamera aktif agar kamera dan MediaPipe berhenti saat pindah tab.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -29,7 +27,6 @@ class _MainShellState extends State<MainShell> {
 
   bool get _isCamera => _index == _cameraIndex;
 
-  /// Indeks untuk [IndexedStack] yang hanya berisi empat tab non-kamera.
   int get _stackIndex => _index < _cameraIndex ? _index : _index - 1;
 
   void _select(int index) {
@@ -40,34 +37,36 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final isAppDark = Theme.of(context).brightness == Brightness.dark;
     return PopScope(
-      // Kamera adalah tab, bukan layar terpisah. Tombol kembali dari tab mana
-      // pun harus kembali ke Beranda lebih dulu, bukan langsung menutup app.
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _index != 0) _select(0);
       },
       child: Scaffold(
+        extendBody: !_isCamera,
         body: _isCamera
             ? const CameraScreen()
             : AnnotatedRegion<SystemUiOverlayStyle>(
-                // Beranda tidak punya AppBar, jadi status bar harus dibuat
-                // gelap secara eksplisit agar ikon tidak tertinggal putih
-                // setelah keluar dari layar kamera.
-                value: SystemUiOverlayStyle.dark,
+                value: isAppDark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark,
                 child: IndexedStack(
                   index: _stackIndex,
                   children: [
-                    HomeScreen(onSelectTab: _select),
+                    const HomeScreen(),
                     const DictionaryScreen(),
-                    HistoryScreen(onOpenCamera: () => _select(_cameraIndex)),
+                    HistoryScreen(
+                      onOpenCamera: () => _select(_cameraIndex),
+                      onOpenAccount: () => _select(4),
+                    ),
                     const ProfileScreen(),
                   ],
                 ),
               ),
-        bottomNavigationBar: _BottomNav(
+        bottomNavigationBar: _FloatingPillNav(
           index: _index,
-          dark: _isCamera,
+          dark: _isCamera || isAppDark,
           onSelect: _select,
         ),
       ),
@@ -75,10 +74,21 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-/// Bar navigasi lima tab. Ikon kamera dibuat sebagai kotak terisi agar
-/// menonjol tanpa perlu tombol mengambang, sehingga semua tab tetap sejajar.
-class _BottomNav extends StatelessWidget {
-  const _BottomNav({
+class _NavItemData {
+  const _NavItemData({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+/// Bar navigasi kapsul melayang dengan pil aktif berkapsul Deep Navy.
+class _FloatingPillNav extends StatelessWidget {
+  const _FloatingPillNav({
     required this.index,
     required this.dark,
     required this.onSelect,
@@ -88,116 +98,147 @@ class _BottomNav extends StatelessWidget {
   final bool dark;
   final ValueChanged<int> onSelect;
 
+  static const _items = <_NavItemData>[
+    _NavItemData(
+      label: 'Beranda',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+    ),
+    _NavItemData(
+      label: 'Kamus',
+      icon: Icons.menu_book_outlined,
+      selectedIcon: Icons.menu_book_rounded,
+    ),
+    _NavItemData(
+      label: 'Kamera',
+      icon: Icons.photo_camera_outlined,
+      selectedIcon: Icons.photo_camera_rounded,
+    ),
+    _NavItemData(
+      label: 'Riwayat',
+      icon: Icons.history_rounded,
+      selectedIcon: Icons.history_rounded,
+    ),
+    _NavItemData(
+      label: 'Akun',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final selectedColor = dark ? Colors.white : AppColors.primary;
-    final unselectedColor = dark ? const Color(0xFF9AA3B2) : AppColors.muted;
+    final p = AppPalette.of(context);
+    final barColor = dark ? AppColors.cameraSurface : p.surface;
+    final activePillColor = dark ? AppColors.primaryOnDark : p.navyCard;
+    final activeContentColor = dark ? AppColors.cameraBg : Colors.white;
+    final inactiveColor = dark ? const Color(0xFF93A3B8) : p.muted;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: dark ? AppColors.cameraSurface : AppColors.surface,
-        border: Border(
-          top: BorderSide(
-            color: dark ? AppColors.cameraBorder : AppColors.border,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          decoration: BoxDecoration(
+            color: barColor,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: dark ? AppColors.cameraBorder : p.border,
+              width: 0.9,
+            ),
+            boxShadow: dark
+                ? null
+                : [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
           ),
-        ),
-      ),
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          height: 72,
-          // Tanpa pil indikator: pilihan ditandai oleh warna ikon dan label.
-          // Ini menjaga ikon kamera tetap bersih.
-          indicatorColor: Colors.transparent,
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return TextStyle(
-              fontFamily: AppText.fontFamily,
-              fontSize: 11,
-              height: 1.2,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? selectedColor : unselectedColor,
-            );
-          }),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return IconThemeData(
-              size: 23,
-              color: selected ? selectedColor : unselectedColor,
-            );
-          }),
-        ),
-        child: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: onSelect,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Beranda',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book_rounded),
-              label: 'Kamus',
-            ),
-            NavigationDestination(
-              tooltip: 'Kamera',
-              icon: _CameraNavIcon(selected: false, dark: dark),
-              selectedIcon: _CameraNavIcon(selected: true, dark: dark),
-              label: 'Kamera',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.history_rounded),
-              selectedIcon: Icon(Icons.history_rounded),
-              label: 'Riwayat',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Akun',
-            ),
-          ],
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < _items.length; i++)
+                _PillNavButton(
+                  item: _items[i],
+                  selected: i == index,
+                  activePillColor: activePillColor,
+                  activeContentColor: activeContentColor,
+                  inactiveColor: inactiveColor,
+                  onTap: () => onSelect(i),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _CameraNavIcon extends StatelessWidget {
-  const _CameraNavIcon({required this.selected, required this.dark});
+class _PillNavButton extends StatelessWidget {
+  const _PillNavButton({
+    required this.item,
+    required this.selected,
+    required this.activePillColor,
+    required this.activeContentColor,
+    required this.inactiveColor,
+    required this.onTap,
+  });
 
+  final _NavItemData item;
   final bool selected;
-  final bool dark;
+  final Color activePillColor;
+  final Color activeContentColor;
+  final Color inactiveColor;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final background = selected
-        ? AppColors.primary
-        : dark
-        ? Colors.white.withValues(alpha: 0.10)
-        : AppColors.primarySoft;
-    final foreground = selected
-        ? Colors.white
-        : dark
-        ? AppColors.primaryOnDark
-        : AppColors.primary;
-
-    return Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(11),
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.photo_camera_rounded,
-        size: 19,
-        color: foreground,
+    return Tooltip(
+      message: item.label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.symmetric(
+              horizontal: selected ? 14 : 12,
+              vertical: 10,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? activePillColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  selected ? item.selectedIcon : item.icon,
+                  size: 20,
+                  color: selected ? activeContentColor : inactiveColor,
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    item.label,
+                    style: TextStyle(
+                      fontFamily: AppText.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: activeContentColor,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

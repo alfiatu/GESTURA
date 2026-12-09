@@ -135,4 +135,40 @@ void main() {
       );
     });
   });
+
+  group('Profil & Reset Kata Sandi', () {
+    test('member dapat mengubah nama profilnya', () async {
+      final repo = LocalAuthRepository.forTesting();
+      await repo.register(
+        name: 'Nama Lama',
+        email: 'profil@gestura.local',
+        password: 'rahasia123',
+      );
+      final updated = await repo.updateProfileName('Nama Baru');
+      expect(updated.name, 'Nama Baru');
+      expect(repo.currentUser.name, 'Nama Baru');
+    });
+
+    test('tamu tidak dapat mengubah nama profil', () async {
+      final repo = LocalAuthRepository.forTesting();
+      expect(
+        () => repo.updateProfileName('Coba Ubah'),
+        throwsA(isA<AuthException>()),
+      );
+    });
+
+    test('sendPasswordReset memvalidasi email dan akun', () async {
+      final repo = LocalAuthRepository.forTesting();
+      await repo.register(
+        name: 'Pemilik Akun',
+        email: 'reset@gestura.local',
+        password: 'rahasia123',
+      );
+      await repo.sendPasswordReset('reset@gestura.local');
+      expect(
+        () => repo.sendPasswordReset('bukan-email'),
+        throwsA(isA<AuthException>()),
+      );
+    });
+  });
 }

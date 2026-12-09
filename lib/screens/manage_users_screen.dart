@@ -4,6 +4,7 @@ import '../core/auth/auth_repository.dart';
 import '../core/auth/auth_service.dart';
 import '../core/auth/auth_user.dart';
 import '../core/auth/user_directory.dart';
+import '../data_store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -28,13 +29,17 @@ class ManageUsersScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final me = authRepository.currentUser;
 
+    final permanent = directory.supportsPermanentDeletion;
+
     if (action == _UserAction.remove) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Hapus pengguna?'),
+          title: Text(permanent ? 'Hapus pengguna?' : 'Nonaktifkan pengguna?'),
           content: Text(
-            'Akun ${target.name} (${target.email}) akan dihapus dari perangkat ini.',
+            permanent
+                ? 'Akun ${target.name} (${target.email}) akan dihapus dari perangkat ini.'
+                : 'Akun ${target.name} (${target.email}) akan dinonaktifkan dan tidak bisa masuk lagi.',
           ),
           actions: [
             TextButton(
@@ -44,7 +49,7 @@ class ManageUsersScreen extends StatelessWidget {
             TextButton(
               onPressed: () => Navigator.pop(context, true),
               style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              child: const Text('Hapus'),
+              child: Text(permanent ? 'Hapus' : 'Nonaktifkan'),
             ),
           ],
         ),
@@ -94,7 +99,9 @@ class ManageUsersScreen extends StatelessWidget {
             content: Text(switch (action) {
               _UserAction.makeAdmin => '${target.name} sekarang admin.',
               _UserAction.makeMember => '${target.name} sekarang member.',
-              _UserAction.remove => 'Akun ${target.name} dihapus.',
+              _UserAction.remove => permanent
+                  ? 'Akun ${target.name} dihapus.'
+                  : 'Akun ${target.name} dinonaktifkan.',
             }),
           ),
         );
@@ -154,16 +161,20 @@ class ManageUsersScreen extends StatelessWidget {
             ),
             children: [
               InfoBanner(
-                message:
-                    '${users.length} akun tersimpan di perangkat ini. Member '
-                    'dapat memakai favorit; admin dapat mengelola kosakata dan '
-                    'pengguna.',
+                message: AppData.instance.isRemote
+                    ? '${users.length} akun aktif terdaftar di server. Member '
+                          'dapat menyinkronkan favorit dan riwayat; admin dapat '
+                          'mengelola kosakata dan pengguna.'
+                    : '${users.length} akun tersimpan di perangkat ini. Member '
+                          'dapat memakai favorit; admin dapat mengelola '
+                          'kosakata dan pengguna.',
               ),
               const SizedBox(height: AppSpacing.lg),
               for (final user in users) ...[
                 _UserCard(
                   user: user,
                   isMe: user.id == me.id,
+                  permanentDeletion: directory.supportsPermanentDeletion,
                   onAction: (action) =>
                       _runAction(context, directory, user, action),
                 ),
@@ -181,11 +192,13 @@ class _UserCard extends StatelessWidget {
   const _UserCard({
     required this.user,
     required this.isMe,
+    required this.permanentDeletion,
     required this.onAction,
   });
 
   final AuthUser user;
   final bool isMe;
+  final bool permanentDeletion;
   final ValueChanged<_UserAction> onAction;
 
   @override
@@ -272,9 +285,9 @@ class _UserCard extends StatelessWidget {
               PopupMenuItem(
                 value: _UserAction.remove,
                 enabled: !isMe,
-                child: const Text(
-                  'Hapus akun',
-                  style: TextStyle(color: AppColors.danger),
+                child: Text(
+                  permanentDeletion ? 'Hapus akun' : 'Nonaktifkan akun',
+                  style: const TextStyle(color: AppColors.danger),
                 ),
               ),
             ],

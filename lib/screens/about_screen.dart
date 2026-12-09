@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_config.dart';
+import '../data_store.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'profile_screen.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -74,38 +74,31 @@ class AboutScreen extends StatelessWidget {
             child: _Section(
               title: 'Catatan versi',
               child: Text(
-                'MediaPipe hanya mendeteksi titik tangan; pengenalan huruf '
-                'masih memakai sampel lokal di perangkat. Huruf dinamis seperti '
-                'J dan Z belum dikenali dengan baik. Hasil akurasi perlu diuji '
-                'dengan pengguna Tuli.',
+                'Kamus dan Teks ke Isyarat menampilkan arti, panduan teks, '
+                'serta gambar isyarat yang dikelola oleh Admin. Fitur Isyarat '
+                'ke Teks saat ini memakai deteksi titik tangan di perangkat '
+                'dan disiapkan untuk integrasi OpenCV open-source (input dan '
+                'pelatihan data gerakan khusus Admin).',
                 style: AppText.body.copyWith(
-                  fontSize: 13,
-                  color: AppColors.muted,
+                  fontSize: 13.5,
+                  color: AppPalette.of(context).muted,
                 ),
               ),
             ),
           ),
-          if (AppConfig.demoMode) ...[
+          if (AppConfig.demoMode && !AppData.instance.isRemote) ...[
             const SizedBox(height: AppSpacing.md),
             const InfoBanner(
               tone: InfoTone.warning,
               icon: Icons.science_outlined,
-              title: 'Mode pengembangan',
+              title: 'Mode pratinjau lokal',
               message:
-                  'Akun dan data hanya tersimpan di memori perangkat dan '
-                  'hilang saat aplikasi ditutup.',
+                  'Saat berjalan tanpa Firebase (mis. di desktop), akun hanya '
+                  'tersimpan sementara di memori. Di Android, akun dan kamus '
+                  'memakai Firebase.',
             ),
           ],
           const SizedBox(height: AppSpacing.xxl),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ProfileScreen()),
-            ),
-            icon: const Icon(Icons.person_outline_rounded, size: 18),
-            label: const Text('Profil & Akun'),
-          ),
-          const SizedBox(height: AppSpacing.lg),
           const Center(
             child: Text('Mobile Programming · 2026', style: AppText.caption),
           ),

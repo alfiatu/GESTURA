@@ -11,6 +11,12 @@ abstract class UserDirectory {
   /// Semua pengguna terdaftar, admin lebih dulu.
   List<AuthUser> get users;
 
+  /// `true` bila [removeUser] benar-benar menghapus akun.
+  ///
+  /// Firebase Auth tidak mengizinkan client menghapus akun pengguna lain,
+  /// sehingga implementasi Firebase hanya menonaktifkan profil.
+  bool get supportsPermanentDeletion;
+
   /// Mengubah peran [userId].
   ///
   /// Melempar `AuthException` bila pengguna tidak ada atau perubahan akan

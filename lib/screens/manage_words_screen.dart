@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/auth/auth_service.dart';
 import '../data_store.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -49,40 +50,71 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
         ],
       ),
     );
-    if (ok == true) AppData.instance.deleteWord(w.id);
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await AppData.instance.deleteWord(w.id);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('"${w.word}" dihapus.')));
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              error is AppDataException
+                  ? error.message
+                  : 'Gagal menghapus kosakata.',
+            ),
+          ),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Kelola Kosakata')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-        ),
-        icon: const Icon(Icons.add_rounded, size: 20),
-        label: const Text(
-          'Tambah',
-          style: TextStyle(
-            fontFamily: AppText.fontFamily,
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
-          ),
-        ),
-      ),
-      body: ListenableBuilder(
-        listenable: AppData.instance,
-        builder: (context, _) {
-          final q = _query.trim().toLowerCase();
-          final items = AppData.instance.words
-              .where((w) => q.isEmpty || w.word.toLowerCase().contains(q))
-              .toList();
+    final p = AppPalette.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppData.instance, authRepository]),
+      builder: (context, _) {
+        if (!authRepository.currentUser.isAdmin) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Kelola Kosakata')),
+            body: const Center(
+              child: EmptyState(
+                icon: Icons.lock_outline_rounded,
+                title: 'Akses ditolak',
+                message: 'Hanya admin yang boleh mengelola kosakata dan gerakan kamus.',
+              ),
+            ),
+          );
+        }
 
-          return Column(
+        final q = _query.trim().toLowerCase();
+        final items = AppData.instance.searchWords(q);
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Kelola Kosakata')),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => _openForm(),
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: const Text(
+              'Tambah',
+              style: TextStyle(
+                fontFamily: AppText.fontFamily,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
+            ),
+          ),
+          body: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -95,10 +127,10 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                   controller: _search,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: 'Cari kosakata...',
-                    prefixIcon: const Icon(
+                    hintText: 'Cari kosakata atau gerakan...',
+                    prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: AppColors.muted,
+                      color: p.muted,
                     ),
                     suffixIcon: _query.isEmpty
                         ? null
@@ -108,10 +140,10 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                               _search.clear();
                               setState(() => _query = '');
                             },
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close_rounded,
                               size: 18,
-                              color: AppColors.muted,
+                              color: p.muted,
                             ),
                           ),
                   ),
@@ -128,7 +160,7 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '${items.length} entri',
-                    style: AppText.overline,
+                    style: AppText.overline.copyWith(color: p.muted),
                   ),
                 ),
               ),
@@ -157,7 +189,10 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                             padding: const EdgeInsets.all(AppSpacing.md),
                             child: Row(
                               children: [
-                                RingThumb(label: wordMonogram(w.word)),
+                                RingThumb(
+                                  label: wordMonogram(w.word),
+                                  imageUrl: w.imageUrl,
+                                ),
                                 const SizedBox(width: AppSpacing.md),
                                 Expanded(
                                   child: Column(
@@ -166,22 +201,27 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                                     children: [
                                       Text(w.word, style: AppText.bodyStrong),
                                       const SizedBox(height: 2),
-                                      Text(w.category, style: AppText.caption),
+                                      Text(
+                                        w.category,
+                                        style: AppText.caption.copyWith(
+                                          color: p.muted,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                                 _RoundAction(
                                   icon: Icons.edit_outlined,
-                                  color: AppColors.primary,
-                                  background: AppColors.primarySoft,
+                                  color: p.primary,
+                                  background: p.primarySoft,
                                   tooltip: 'Ubah',
                                   onTap: () => _openForm(w),
                                 ),
                                 const SizedBox(width: AppSpacing.sm),
                                 _RoundAction(
                                   icon: Icons.delete_outline_rounded,
-                                  color: AppColors.danger,
-                                  background: AppColors.dangerSoft,
+                                  color: p.dangerInk,
+                                  background: p.dangerSoft,
                                   tooltip: 'Hapus',
                                   onTap: () => _confirmDelete(w),
                                 ),
@@ -192,9 +232,9 @@ class _ManageWordsScreenState extends State<ManageWordsScreen> {
                       ),
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

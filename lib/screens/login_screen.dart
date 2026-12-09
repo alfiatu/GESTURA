@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_config.dart';
 import '../core/auth/auth_repository.dart';
 import '../core/auth/auth_service.dart';
+import '../data_store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'register_screen.dart';
@@ -52,6 +53,82 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final controller = TextEditingController(text: _email.text.trim());
+    final formKey = GlobalKey<FormState>();
+    final targetEmail = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Lupa kata sandi'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Masukkan email akunmu untuk menerima tautan atur ulang kata sandi.',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  hintText: 'nama@email.com',
+                ),
+                validator: (v) {
+                  final value = v?.trim() ?? '';
+                  if (value.isEmpty) return 'Email wajib diisi';
+                  if (!value.contains('@')) return 'Format email tidak valid';
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(ctx, controller.text.trim());
+              }
+            },
+            child: const Text('Kirim tautan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (targetEmail == null || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await authRepository.sendPasswordReset(targetEmail);
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              AppData.instance.isRemote
+                  ? 'Tautan atur ulang sandi telah dikirim ke $targetEmail.'
+                  : 'Permintaan reset sandi untuk $targetEmail dicatat (mode lokal).',
+            ),
+          ),
+        );
+    } on AuthException catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -135,7 +212,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.xs),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _busy ? null : _forgotPassword,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('Lupa kata sandi?'),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                   ElevatedButton(
                     onPressed: _busy ? null : _submit,
                     child: _busy
@@ -159,12 +249,12 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               child: const Text('Belum punya akun? Daftar'),
             ),
-            if (AppConfig.demoMode) ...[
+            if (AppConfig.demoMode && !AppData.instance.isRemote) ...[
               const SizedBox(height: AppSpacing.xs),
               InfoBanner(
                 tone: InfoTone.warning,
                 icon: Icons.admin_panel_settings_outlined,
-                title: 'Akun admin demo',
+                title: 'Akun admin demo (pratinjau lokal)',
                 message:
                     '${AppConfig.demoAdminEmail} · ${AppConfig.demoAdminPassword}',
                 action: TextButton.icon(
@@ -189,9 +279,11 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
-            const Center(
+            Center(
               child: Text(
-                'Versi pengembangan: akun disimpan di perangkat ini saja.',
+                AppData.instance.isRemote
+                    ? 'Akun dan datamu disinkronkan aman melalui Firebase.'
+                    : 'Mode pratinjau lokal: akun hanya tersimpan di perangkat ini.',
                 textAlign: TextAlign.center,
                 style: AppText.caption,
               ),

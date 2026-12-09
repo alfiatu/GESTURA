@@ -30,5 +30,11 @@ abstract class AuthRepository extends ChangeNotifier {
     required String password,
   });
 
+  /// Memperbarui nama tampilan pengguna yang sedang masuk.
+  Future<AuthUser> updateProfileName(String name);
+
+  /// Mengirim tautan atur ulang kata sandi ke [email].
+  Future<void> sendPasswordReset(String email);
+
   Future<void> signOut();
 }

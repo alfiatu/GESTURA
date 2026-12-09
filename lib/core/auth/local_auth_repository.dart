@@ -104,12 +104,46 @@ class LocalAuthRepository extends AuthRepository implements UserDirectory {
   }
 
   @override
+  Future<AuthUser> updateProfileName(String name) async {
+    if (_current.isGuest) {
+      throw const AuthException('Masuk terlebih dulu untuk mengubah profil.');
+    }
+    final clean = name.trim();
+    if (clean.length < 3) {
+      throw const AuthException('Nama minimal 3 karakter.');
+    }
+    final key = _keyFor(_current.id);
+    if (key == null) {
+      throw const AuthException('Akun tidak ditemukan.');
+    }
+    final updated = _accounts[key]!.withUser(_current.copyWith(name: clean));
+    _accounts[key] = updated;
+    _current = updated.user;
+    notifyListeners();
+    return _current;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    final clean = email.trim().toLowerCase();
+    if (!clean.contains('@')) {
+      throw const AuthException('Format email tidak valid.');
+    }
+    if (!_accounts.containsKey(clean)) {
+      throw const AuthException('Email belum terdaftar pada pratinjau lokal.');
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     _current = AuthUser.guest;
     notifyListeners();
   }
 
   // ---- UserDirectory ----
+
+  @override
+  bool get supportsPermanentDeletion => true;
 
   @override
   List<AuthUser> get users {

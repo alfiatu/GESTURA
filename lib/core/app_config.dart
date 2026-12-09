@@ -25,5 +25,9 @@ class AppConfig {
   static const demoAdminPassword = 'gestura-admin';
   static const demoAdminName = 'Administrator Gestura';
 
+  /// Deskripsi arsitektur deteksi isyarat ke teks (ditampilkan di Status Sistem).
+  static const visionPipelineLabel =
+      'MediaPipe Hand Landmarker · siap integrasi OpenCV open-source';
+
   static const developerLine = 'UIN Maulana Malik Ibrahim Malang';
 }

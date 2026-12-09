@@ -1,11 +1,16 @@
 /// Satu kosakata Bisindo di kamus.
+///
+/// [id] berupa String karena Firestore memakai ID dokumen, bukan nomor urut.
 class Word {
-  final int id;
+  final String id;
   final String word;
   final String category;
   final String meaning;
   final String example;
   final String howTo;
+
+  /// URL atau path asset gambar isyarat (hanya gambar, bukan video; diisi admin).
+  final String imageUrl;
 
   const Word({
     required this.id,
@@ -14,7 +19,10 @@ class Word {
     required this.meaning,
     this.example = '',
     this.howTo = '',
+    this.imageUrl = '',
   });
+
+  bool get hasImage => imageUrl.trim().isNotEmpty;
 
   Word copyWith({
     String? word,
@@ -22,6 +30,7 @@ class Word {
     String? meaning,
     String? example,
     String? howTo,
+    String? imageUrl,
   }) {
     return Word(
       id: id,
@@ -30,13 +39,14 @@ class Word {
       meaning: meaning ?? this.meaning,
       example: example ?? this.example,
       howTo: howTo ?? this.howTo,
+      imageUrl: imageUrl ?? this.imageUrl,
     );
   }
 }
 
 /// Satu baris riwayat terjemahan.
 class HistoryEntry {
-  final int id;
+  final String id;
   final String word;
   final int confidence; // 0-100
   final DateTime time;

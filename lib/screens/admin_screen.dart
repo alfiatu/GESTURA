@@ -8,6 +8,8 @@ import '../data_store.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'camera_screen.dart';
+import 'community_form_screen.dart';
 import 'manage_users_screen.dart';
 import 'manage_words_screen.dart';
 
@@ -27,21 +29,92 @@ class AdminScreen extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
+  Future<void> _seedWords(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sinkronkan kata bergambar?'),
+        content: const Text(
+          '26 huruf dan 19 kata umum bergambar akan disinkronkan ke kamus, '
+          'dan kosakata bawaan lama tanpa foto akan dibersihkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Muat'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final added = await AppData.instance.seedWords();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              added == 0
+                  ? 'Semua kata bawaan sudah ada di kamus.'
+                  : '$added kata bawaan ditambahkan.',
+            ),
+          ),
+        );
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              error is AppDataException
+                  ? error.message
+                  : 'Gagal memuat kata bawaan.',
+            ),
+          ),
+        );
+    }
+  }
+
   void _showSystemInfo(BuildContext context) {
+    final remote = AppData.instance.isRemote;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Status sistem'),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _InfoRow('Deteksi tangan', 'MediaPipe Hand Landmarker, di perangkat'),
-            _InfoRow('Pengenalan huruf', 'Sampel lokal (nearest neighbour)'),
-            _InfoRow('Model BISINDO terlatih', 'Belum terpasang'),
-            _InfoRow('Penyimpanan kosakata', 'Memori aplikasi'),
-            _InfoRow('Autentikasi', 'Lokal, belum Firebase'),
-            _InfoRow('Peran pengguna', 'Lokal, belum Firestore'),
+            const _InfoRow(
+              'Isyarat ke Teks',
+              AppConfig.visionPipelineLabel,
+            ),
+            const _InfoRow(
+              'Teks ke Isyarat & Kamus',
+              'Teks & gambar isyarat (tanpa video)',
+            ),
+            const _InfoRow(
+              'Hak input & perubahan',
+              'Khusus Admin (kosakata, gambar, sampel gerakan, info komunitas)',
+            ),
+            _InfoRow(
+              'Penyimpanan kosakata',
+              remote ? 'Cloud Firestore' : 'Memori aplikasi (pratinjau)',
+            ),
+            _InfoRow(
+              'Autentikasi',
+              remote ? 'Firebase Auth' : 'Lokal (pratinjau)',
+            ),
+            _InfoRow(
+              'Peran pengguna',
+              remote ? 'Firestore' : 'Lokal (pratinjau)',
+            ),
           ],
         ),
         actions: [
@@ -76,16 +149,16 @@ class AdminScreen extends StatelessWidget {
             ),
             children: [
               _AdminHeader(admin: user),
-              if (AppConfig.demoMode) ...[
+              if (AppConfig.demoMode && !AppData.instance.isRemote) ...[
                 const SizedBox(height: AppSpacing.md),
                 const InfoBanner(
                   tone: InfoTone.warning,
                   icon: Icons.science_outlined,
-                  title: 'Mode pengembangan',
+                  title: 'Pratinjau lokal',
                   message:
-                      'Akun admin dan seluruh data hanya tersimpan di memori '
-                      'perangkat dan hilang saat aplikasi ditutup. Peran admin '
-                      'akan diambil dari Firestore setelah Firebase terpasang.',
+                      'Di Windows, akun dan data hanya tersimpan di memori '
+                      'dan hilang saat aplikasi ditutup. Di Android semua data '
+                      'memakai Firebase.',
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
@@ -132,11 +205,28 @@ class AdminScreen extends StatelessWidget {
                   children: [
                     _MenuTile(
                       icon: Icons.library_books_outlined,
-                      title: 'Kelola kosakata',
+                      title: 'Kelola kosakata & gerakan',
                       subtitle:
                           'Tambah, ubah, dan hapus entri kamus '
                           '(${words.length} entri)',
                       onTap: () => _open(context, const ManageWordsScreen()),
+                    ),
+                    const Divider(height: 1),
+                    _MenuTile(
+                      icon: Icons.tune_rounded,
+                      title: 'Latih sampel huruf (Kamera)',
+                      subtitle: 'Rekam & kelola sampel deteksi huruf A–Z',
+                      onTap: () => _open(
+                        context,
+                        const CameraScreen(startInTrainingMode: true),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    _MenuTile(
+                      icon: Icons.campaign_outlined,
+                      title: 'Tambah info komunitas Tuli',
+                      subtitle: 'Publikasikan berita atau kegiatan di Beranda',
+                      onTap: () => _open(context, const CommunityFormScreen()),
                     ),
                     const Divider(height: 1),
                     _MenuTile(
@@ -149,6 +239,13 @@ class AdminScreen extends StatelessWidget {
                           ? null
                           : () => _open(context, const ManageUsersScreen()),
                     ),
+                    const Divider(height: 1),
+                    _MenuTile(
+                      icon: Icons.download_done_rounded,
+                      title: 'Muat kata bawaan',
+                      subtitle: '26 huruf + 40 kata · aman diulang',
+                      onTap: () => _seedWords(context),
+                    ),
                   ],
                 ),
               ),
@@ -159,7 +256,7 @@ class AdminScreen extends StatelessWidget {
                 child: _MenuTile(
                   icon: Icons.memory_rounded,
                   title: 'Status model & data',
-                  subtitle: 'MediaPipe aktif · model BISINDO belum terpasang',
+                  subtitle: 'Kamus gambar · siap integrasi OpenCV open-source',
                   onTap: () => _showSystemInfo(context),
                 ),
               ),
@@ -270,6 +367,7 @@ class _CategoryChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
     final counts = <String, int>{
       for (final category in AppData.categories)
         category: words.where((w) => w.category == category).length,
@@ -287,7 +385,10 @@ class _CategoryChart extends StatelessWidget {
             children: [
               SizedBox(
                 width: 86,
-                child: Text(entry.key, style: AppText.label),
+                child: Text(
+                  entry.key,
+                  style: AppText.label.copyWith(color: p.muted),
+                ),
               ),
               Expanded(
                 child: ClipRRect(
@@ -295,8 +396,8 @@ class _CategoryChart extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: entry.value / max,
                     minHeight: 8,
-                    backgroundColor: AppColors.bg,
-                    color: AppColors.primary,
+                    backgroundColor: p.bg,
+                    color: p.primary,
                   ),
                 ),
               ),
@@ -307,7 +408,7 @@ class _CategoryChart extends StatelessWidget {
                   '${entry.value}',
                   textAlign: TextAlign.end,
                   style: AppText.label.copyWith(
-                    color: AppColors.ink,
+                    color: p.ink,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -337,6 +438,7 @@ class _MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
     final enabled = onTap != null;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -345,8 +447,8 @@ class _MenuTile extends StatelessWidget {
         icon,
         size: 38,
         radius: 12,
-        background: enabled ? AppColors.primarySoft : AppColors.bg,
-        foreground: enabled ? AppColors.primary : AppColors.muted,
+        background: enabled ? p.primarySoft : p.bg,
+        foreground: enabled ? p.primary : p.muted,
       ),
       title: Text(
         title,
@@ -354,10 +456,10 @@ class _MenuTile extends StatelessWidget {
           fontFamily: AppText.fontFamily,
           fontWeight: FontWeight.w700,
           fontSize: 14,
-          color: enabled ? AppColors.ink : AppColors.muted,
+          color: enabled ? p.ink : p.muted,
         ),
       ),
-      subtitle: Text(subtitle, style: AppText.caption),
+      subtitle: Text(subtitle, style: AppText.caption.copyWith(color: p.muted)),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );

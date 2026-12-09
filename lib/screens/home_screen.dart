@@ -1,116 +1,242 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_config.dart';
 import '../core/auth/auth_service.dart';
 import '../core/auth/auth_user.dart';
+import '../core/community/community_info.dart';
+import '../core/location/device_location_service.dart';
+import '../core/preferences/app_preferences.dart';
 import '../data_store.dart';
-import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'favorites_screen.dart';
+import 'community_detail_screen.dart';
+import 'community_form_screen.dart';
 import 'text_to_sign_screen.dart';
+import 'two_way_chat_screen.dart';
 
-/// Beranda: sapaan, pintu masuk kamera, riwayat terakhir, dan pintasan.
-///
-/// Tab Kamus, Riwayat, dan Akun sudah ada di navigasi bawah, jadi beranda tidak
-/// lagi mengulang pintu masuk ke sana. Yang tersisa hanya aksi yang belum punya
-/// tab: teks ke isyarat, favorit, dan halaman tentang.
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onSelectTab});
+/// Beranda minimalis Gestura: sapaan & lokasi GPS, 2 alat bantu unik, dan
+/// info komunitas Tuli terdekat dengan gaya kartu selang-seling.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
-  /// Indeks tab: 1 = Kamus, 2 = Kamera, 3 = Riwayat, 4 = Akun.
-  final ValueChanged<int> onSelectTab;
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  CommunityCategory? _selectedCategory;
 
   void _push(BuildContext context, Widget page) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  void _openFavorites(BuildContext context) {
-    if (authRepository.currentUser.isGuest) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Masuk sebagai member untuk memakai favorit.'),
-          ),
-        );
-      onSelectTab(4);
+  Future<void> _detectPhoneLocation() async {
+    final result = await AppPreferences.instance.detectLocationFromDevice();
+    if (!mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final message = switch (result.status) {
+      LocationDetectStatus.ok => result.cityLabel.isNotEmpty
+          ? 'Lokasi: ${result.cityLabel} (${result.region})'
+          : 'Wilayah: ${result.region}',
+      LocationDetectStatus.permissionDenied =>
+        'Izin lokasi ditolak. Pilih wilayah secara manual.',
+      LocationDetectStatus.permissionPermanentlyDenied =>
+        'Aktifkan izin lokasi di Pengaturan → Aplikasi → Gestura.',
+      LocationDetectStatus.serviceDisabled =>
+        'Nyalakan GPS HP lalu coba lagi.',
+      LocationDetectStatus.unsupportedPlatform =>
+        'Deteksi GPS otomatis tersedia di Android.',
+      LocationDetectStatus.unavailable =>
+        'Lokasi belum terbaca. Pilih wilayah secara manual.',
+    };
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _pickRegion(BuildContext context) async {
+    final current = AppPreferences.instance.selectedRegion;
+    final p = AppPalette.of(context);
+
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screen,
+                AppSpacing.xs,
+                AppSpacing.screen,
+                AppSpacing.sm,
+              ),
+              child: Text('Pilih Lokasi', style: AppText.heading),
+            ),
+            ListTile(
+              leading: IconBadge(
+                Icons.my_location_rounded,
+                size: 36,
+                background: p.primarySoft,
+                foreground: p.primary,
+              ),
+              title: const Text('Deteksi otomatis dari HP'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.pop(ctx, '__gps__'),
+            ),
+            const Divider(height: 1),
+            for (final region in kCommunityRegions)
+              ListTile(
+                leading: Icon(
+                  region == current &&
+                          !AppPreferences.instance.isFromDeviceLocation
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: region == current
+                      ? AppPalette.of(ctx).primary
+                      : AppPalette.of(ctx).muted,
+                ),
+                title: Text(region),
+                onTap: () => Navigator.pop(ctx, region),
+              ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    if (chosen == '__gps__') {
+      await _detectPhoneLocation();
       return;
     }
-    _push(context, const FavoritesScreen());
+    await AppPreferences.instance.setSelectedRegion(chosen);
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+
     return SafeArea(
       bottom: false,
       child: ListenableBuilder(
-        listenable: Listenable.merge([authRepository, AppData.instance]),
+        listenable: Listenable.merge([
+          authRepository,
+          AppData.instance,
+          AppPreferences.instance,
+        ]),
         builder: (context, _) {
           final user = authRepository.currentUser;
-          final recent = AppData.instance.history
-              .take(3)
-              .toList(growable: false);
+          final prefs = AppPreferences.instance;
+          final region = prefs.selectedRegion;
+          final allPosts = AppData.instance.communityPostsFor(region);
+          final posts = _selectedCategory == null
+              ? allPosts
+              : allPosts
+                    .where((item) => item.category == _selectedCategory)
+                    .toList(growable: false);
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screen,
-              AppSpacing.sm,
+              AppSpacing.md,
               AppSpacing.screen,
-              AppSpacing.xxl,
+              108,
             ),
             children: [
-              _Header(user: user, onProfile: () => onSelectTab(4)),
-              const SizedBox(height: AppSpacing.xl),
-              _HeroCard(onTap: () => onSelectTab(2)),
-              if (AppConfig.demoMode) ...[
-                const SizedBox(height: AppSpacing.md),
-                const InfoBanner(
-                  tone: InfoTone.warning,
-                  icon: Icons.science_outlined,
-                  title: 'Mode pengembangan',
-                  message:
-                      'Pengenalan huruf masih memakai sampel lokal di perangkat, '
-                      'bukan model BISINDO terlatih. Hasil ditandai sebagai demo.',
-                ),
-              ],
-              if (recent.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xxl),
-                SectionHeader(
-                  'Terakhir diterjemahkan',
-                  actionLabel: 'Lihat semua',
-                  onAction: () => onSelectTab(3),
-                ),
-                _RecentList(entries: recent, onTap: () => onSelectTab(3)),
-              ],
-              const SizedBox(height: AppSpacing.xxl),
-              const SectionHeader('Pintasan'),
-              AppCard(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                child: Column(
-                  children: [
-                    _ShortcutTile(
+              _TopGreetingHeader(
+                user: user,
+                detecting: prefs.isDetectingLocation,
+                onDetectLocation: _detectPhoneLocation,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              _LocationHeroCard(
+                locationLabel: prefs.locationDisplayLabel,
+                region: region,
+                isGps: prefs.isFromDeviceLocation,
+                detecting: prefs.isDetectingLocation,
+                postCount: allPosts.length,
+                onTap: () => _pickRegion(context),
+                onDetect: _detectPhoneLocation,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  Expanded(
+                    child: _QuickToolCard(
+                      icon: Icons.swap_horiz_rounded,
+                      title: 'Obrolan 2 Arah',
+                      background: p.primarySoft,
+                      foreground: p.primary,
+                      onTap: () => _push(context, const TwoWayChatScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: _QuickToolCard(
                       icon: Icons.translate_rounded,
                       title: 'Teks ke Isyarat',
-                      subtitle: 'Ketik kalimat lalu lihat isyaratnya',
+                      background: p.surface,
+                      foreground: p.ink,
                       onTap: () => _push(context, const TextToSignScreen()),
                     ),
-                    const Divider(height: 1),
-                    _ShortcutTile(
-                      icon: Icons.favorite_border_rounded,
-                      title: 'Kosakata favorit',
-                      subtitle: user.isGuest
-                          ? 'Masuk sebagai member untuk menyimpan'
-                          : 'Kata yang kamu tandai',
-                      background: AppColors.dangerSoft,
-                      foreground: AppColors.danger,
-                      onTap: () => _openFavorites(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              SectionHeader(
+                'Info Komunitas · $region',
+                actionLabel: user.isAdmin ? '+ Tambah' : null,
+                onAction: user.isAdmin
+                    ? () => _push(context, const CommunityFormScreen())
+                    : null,
+              ),
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _CategoryChip(
+                      label: 'Semua',
+                      selected: _selectedCategory == null,
+                      onTap: () => setState(() => _selectedCategory = null),
                     ),
+                    for (final category in CommunityCategory.values) ...[
+                      const SizedBox(width: 8),
+                      _CategoryChip(
+                        label: category.label,
+                        selected: _selectedCategory == category,
+                        onTap: () =>
+                            setState(() => _selectedCategory = category),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xxl),
-              const _BisindoNote(),
+              const SizedBox(height: AppSpacing.md),
+              if (posts.isEmpty)
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Center(
+                    child: Text(
+                      'Belum ada info untuk kategori ini.',
+                      style: AppText.caption.copyWith(color: p.muted),
+                    ),
+                  ),
+                )
+              else
+                for (var i = 0; i < posts.length; i++) ...[
+                  if (i > 0) const SizedBox(height: AppSpacing.md),
+                  _AlternatingCommunityCard(
+                    post: posts[i],
+                    darkVariant: i.isEven,
+                    onTap: () => _push(
+                      context,
+                      CommunityDetailScreen(post: posts[i]),
+                    ),
+                  ),
+                ],
             ],
           );
         },
@@ -120,48 +246,62 @@ class HomeScreen extends StatelessWidget {
 }
 
 String _greeting(DateTime now) {
-  if (now.hour < 11) return 'Selamat pagi';
-  if (now.hour < 15) return 'Selamat siang';
-  if (now.hour < 19) return 'Selamat sore';
-  return 'Selamat malam';
+  if (now.hour < 11) return 'Selamat pagi,';
+  if (now.hour < 15) return 'Selamat siang,';
+  if (now.hour < 19) return 'Selamat sore,';
+  return 'Selamat malam,';
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.user, required this.onProfile});
+class _TopGreetingHeader extends StatelessWidget {
+  const _TopGreetingHeader({
+    required this.user,
+    required this.detecting,
+    required this.onDetectLocation,
+  });
 
   final AuthUser user;
-  final VoidCallback onProfile;
+  final bool detecting;
+  final VoidCallback onDetectLocation;
 
   @override
   Widget build(BuildContext context) {
-    final firstName = user.isGuest
-        ? 'Tamu'
-        : user.name.trim().split(RegExp(r'\s+')).first;
+    final p = AppPalette.of(context);
+    final displayName = user.isGuest ? 'Sahabat Gestura' : user.name;
 
     return Row(
       children: [
-        const LogoBadge(size: 44),
+        user.isGuest
+            ? const LogoBadge(size: 42)
+            : Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: p.navyCard,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  user.initials,
+                  style: const TextStyle(
+                    fontFamily: AppText.fontFamily,
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text('Gestura', style: AppText.title.copyWith(fontSize: 20)),
-                  if (user.isGuest) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    const TagPill.neutral('TAMU'),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 1),
               Text(
-                '${_greeting(DateTime.now())}, $firstName',
-                style: AppText.caption.copyWith(
-                  fontSize: 12,
-                  color: AppColors.muted,
-                ),
+                _greeting(DateTime.now()),
+                style: AppText.caption.copyWith(color: p.muted, fontSize: 12.5),
+              ),
+              Text(
+                displayName,
+                style: AppText.title.copyWith(fontSize: 20, color: p.ink),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -169,265 +309,320 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
-        Material(
-          color: AppColors.surface,
-          shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onProfile,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Center(
-                child: user.isGuest
-                    ? const Icon(
-                        Icons.person_outline_rounded,
-                        color: AppColors.ink,
-                        size: 22,
-                      )
-                    : Text(
-                        user.initials,
-                        style: const TextStyle(
-                          fontFamily: AppText.fontFamily,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                        ),
-                      ),
+        detecting
+            ? Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: p.surface,
+                  border: Border.all(color: p.border),
+                ),
+                alignment: Alignment.center,
+                child: const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : CircleIconButton(
+                icon: Icons.my_location_rounded,
+                tooltip: 'Deteksi lokasi HP',
+                onTap: onDetectLocation,
               ),
-            ),
-          ),
-        ),
       ],
     );
   }
 }
 
-/// Kartu utama dengan gradien primer. Ini satu-satunya bidang berwarna pekat
-/// di beranda, supaya perhatian langsung jatuh ke aksi menerjemahkan.
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.onTap});
+class _LocationHeroCard extends StatelessWidget {
+  const _LocationHeroCard({
+    required this.locationLabel,
+    required this.region,
+    required this.isGps,
+    required this.detecting,
+    required this.postCount,
+    required this.onTap,
+    required this.onDetect,
+  });
 
+  final String locationLabel;
+  final String region;
+  final bool isGps;
+  final bool detecting;
+  final int postCount;
   final VoidCallback onTap;
+  final VoidCallback onDetect;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.primary, AppColors.primaryDeep],
-              ),
-            ),
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'PENERJEMAH BISINDO',
-                  style: TextStyle(
-                    fontFamily: AppText.fontFamily,
-                    color: Color(0xCCFFFFFF),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Mulai Menerjemahkan',
-                  style: TextStyle(
-                    fontFamily: AppText.fontFamily,
-                    color: Colors.white,
-                    fontSize: 24,
-                    height: 1.2,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Arahkan kamera ke tangan untuk membaca ejaan jari Bisindo.',
-                  style: TextStyle(
-                    fontFamily: AppText.fontFamily,
-                    color: Color(0xD9FFFFFF),
-                    fontSize: 13,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      onTap: onTap,
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 11,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.photo_camera_rounded,
-                              size: 18,
-                              color: AppColors.primary,
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Buka Kamera',
-                              style: TextStyle(
-                                fontFamily: AppText.fontFamily,
-                                color: AppColors.primary,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
+    final p = AppPalette.of(context);
+    return Material(
+      color: p.navyCard,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isGps ? 'Lokasi GPS HP' : 'Wilayah Komunitas',
+                      style: const TextStyle(
+                        fontFamily: AppText.fontFamily,
+                        color: Color(0xB8FFFFFF),
+                        fontSize: 12,
                       ),
                     ),
+                    const SizedBox(height: 3),
+                    Text(
+                      locationLabel,
+                      style: const TextStyle(
+                        fontFamily: AppText.fontFamily,
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$postCount info terdekat · Ketuk untuk ubah',
+                      style: const TextStyle(
+                        fontFamily: AppText.fontFamily,
+                        color: Color(0x9EFFFFFF),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              InkWell(
+                onTap: detecting ? null : onDetect,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.my_location_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        detecting ? '...' : 'GPS',
+                        style: const TextStyle(
+                          fontFamily: AppText.fontFamily,
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          // Aksen dekoratif: lingkaran tipis, tanpa blur.
-          Positioned(
-            right: -36,
-            top: -36,
-            child: Container(
-              width: 148,
-              height: 148,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.07),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _RecentList extends StatelessWidget {
-  const _RecentList({required this.entries, required this.onTap});
+class _QuickToolCard extends StatelessWidget {
+  const _QuickToolCard({
+    required this.icon,
+    required this.title,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+  });
 
-  final List<HistoryEntry> entries;
+  final IconData icon;
+  final String title;
+  final Color background;
+  final Color foreground;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Column(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      onTap: onTap,
+      child: Row(
         children: [
-          for (var i = 0; i < entries.length; i++) ...[
-            if (i > 0) const Divider(height: 1),
-            ListTile(
-              onTap: onTap,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-              ),
-              leading: RingThumb(
-                size: 40,
-                label: wordMonogram(entries[i].word),
-              ),
-              title: Text(
-                entries[i].word,
-                style: AppText.bodyStrong,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                formatDateTime(entries[i].time, separator: ' · '),
-                style: AppText.caption,
-              ),
-              trailing: TagPill(
-                '${entries[i].confidence}%',
-                background: AppColors.primarySoft,
-                foreground: AppColors.primary,
-              ),
+          IconBadge(
+            icon,
+            size: 38,
+            radius: 12,
+            background: background,
+            foreground: foreground,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: AppText.bodyStrong.copyWith(fontSize: 13.5),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _ShortcutTile extends StatelessWidget {
-  const _ShortcutTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.selected,
     required this.onTap,
-    this.background = AppColors.primarySoft,
-    this.foreground = AppColors.primary,
   });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
-  final Color background;
-  final Color foreground;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      leading: IconBadge(
-        icon,
-        size: 38,
-        radius: 12,
-        background: background,
-        foreground: foreground,
-      ),
-      title: Text(title, style: AppText.bodyStrong),
-      subtitle: Text(subtitle, style: AppText.caption),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.muted,
+    final p = AppPalette.of(context);
+    return Material(
+      color: selected ? p.navyCard : p.surface,
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(
+              color: selected ? p.navyCard : p.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppText.fontFamily,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : p.ink,
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Catatan singkat; penjelasan lengkap ada di halaman Tentang.
-class _BisindoNote extends StatelessWidget {
-  const _BisindoNote();
+/// Card berita minimalis yang seluruhnya aktif dan bergaya selang-seling.
+class _AlternatingCommunityCard extends StatelessWidget {
+  const _AlternatingCommunityCard({
+    required this.post,
+    required this.darkVariant,
+    required this.onTap,
+  });
+
+  final CommunityPost post;
+  final bool darkVariant;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(
-          Icons.info_outline_rounded,
-          size: 16,
-          color: AppColors.muted,
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            'BISINDO tumbuh di komunitas Tuli. Gestura adalah alat bantu '
-            'belajar, bukan pengganti penerjemah manusia.',
-            style: AppText.caption.copyWith(height: 1.5),
+    final p = AppPalette.of(context);
+    final bgColor = darkVariant ? p.navyCard : p.surface;
+    final titleColor = darkVariant ? Colors.white : p.ink;
+    final bodyColor = darkVariant ? const Color(0xCCFFFFFF) : p.muted;
+    final pillBg =
+        darkVariant ? Colors.white.withValues(alpha: 0.16) : p.primarySoft;
+    final pillFg = darkVariant ? Colors.white : p.primary;
+    final arrowBg = darkVariant ? Colors.white : p.navyCard;
+    final arrowFg = darkVariant ? AppColors.primary : Colors.white;
+
+    return Material(
+      color: bgColor,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: darkVariant ? null : Border.all(color: p.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        TagPill(
+                          post.category.label,
+                          background: pillBg,
+                          foreground: pillFg,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          post.region,
+                          style: AppText.caption.copyWith(color: bodyColor),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      post.title,
+                      style: AppText.heading.copyWith(
+                        color: titleColor,
+                        fontSize: 15.5,
+                        height: 1.3,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: arrowBg,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 17,
+                  color: arrowFg,
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

@@ -1,18 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/auth/auth_service.dart';
 import '../data_store.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'fullscreen_display_screen.dart';
+import 'login_screen.dart';
+import 'text_to_sign_screen.dart';
 
 enum _HistoryAction { clear }
 
 class HistoryScreen extends StatelessWidget {
-  const HistoryScreen({super.key, required this.onOpenCamera});
+  const HistoryScreen({
+    super.key,
+    required this.onOpenCamera,
+    this.onOpenAccount,
+  });
 
   /// Dipakai tombol pada keadaan kosong untuk langsung membuka tab kamera.
   final VoidCallback onOpenCamera;
+  final VoidCallback? onOpenAccount;
 
   Future<void> _confirmClear(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -35,7 +44,26 @@ class HistoryScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) AppData.instance.clearHistory();
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await AppData.instance.clearHistory();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Riwayat dihapus')));
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              error is AppDataException
+                  ? error.message
+                  : 'Gagal menghapus riwayat.',
+            ),
+          ),
+        );
+    }
   }
 
   @override
@@ -50,7 +78,7 @@ class HistoryScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Riwayat'),
             actions: [
-              if (items.isNotEmpty)
+              if (!guest && items.isNotEmpty)
                 PopupMenuButton<_HistoryAction>(
                   tooltip: 'Opsi riwayat',
                   icon: const Icon(Icons.more_vert_rounded),
@@ -82,11 +110,33 @@ class HistoryScreen extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
             ],
           ),
-          body: items.isEmpty
+          body: guest
+              ? _buildGuestLocked(context)
+              : items.isEmpty
               ? _buildEmpty()
-              : _buildList(items: items, guest: guest),
+              : _buildList(items: items),
         );
       },
+    );
+  }
+
+  Widget _buildGuestLocked(BuildContext context) {
+    return Center(
+      child: EmptyState(
+        icon: Icons.history_rounded,
+        title: 'Riwayat Terjemahan',
+        message:
+            'Masuk sebagai member untuk menyimpan dan melihat kembali seluruh '
+            'hasil terjemahan kameramu.',
+        action: FilledButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+          ),
+          icon: const Icon(Icons.login_rounded, size: 18),
+          label: const Text('Masuk atau Daftar'),
+        ),
+      ),
     );
   }
 
@@ -96,8 +146,8 @@ class HistoryScreen extends StatelessWidget {
         icon: Icons.history_rounded,
         title: 'Belum ada riwayat',
         message:
-            'Hasil terjemahan dari kamera akan muncul di sini. '
-            'Untuk tamu, riwayat hanya bertahan selama aplikasi terbuka.',
+            'Hasil terjemahan dari kamera akan tersimpan di akunmu dan '
+            'muncul di sini.',
         action: FilledButton.icon(
           onPressed: onOpenCamera,
           icon: const Icon(Icons.photo_camera_rounded, size: 18),
@@ -107,26 +157,13 @@ class HistoryScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildList({
-    required List<HistoryEntry> items,
-    required bool guest,
-  }) {
+  Widget _buildList({required List<HistoryEntry> items}) {
     final groups = <String, List<HistoryEntry>>{};
     for (final entry in items) {
       groups.putIfAbsent(_dayLabel(entry.time), () => []).add(entry);
     }
 
     final children = <Widget>[
-      if (guest) ...[
-        const InfoBanner(
-          icon: Icons.person_outline_rounded,
-          title: 'Riwayat sesi tamu',
-          message:
-              'Masuk sebagai member agar riwayat tetap tersimpan setelah '
-              'aplikasi ditutup.',
-        ),
-        const SizedBox(height: AppSpacing.lg),
-      ],
       _Summary(items: items),
       const SizedBox(height: AppSpacing.xs),
     ];
@@ -152,7 +189,7 @@ class HistoryScreen extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.only(top: AppSpacing.xs),
         child: Text(
-          'Geser ke kiri untuk menghapus satu item.',
+          'Ketuk item untuk menyalin atau perbesar; geser ke kiri untuk menghapus.',
           style: AppText.caption,
         ),
       ),
@@ -163,7 +200,7 @@ class HistoryScreen extends StatelessWidget {
         AppSpacing.screen,
         AppSpacing.sm,
         AppSpacing.screen,
-        AppSpacing.xxl,
+        108,
       ),
       children: children,
     );
@@ -217,6 +254,76 @@ class _HistoryTile extends StatelessWidget {
   const _HistoryTile({required this.entry});
   final HistoryEntry entry;
 
+  String get _cleanText {
+    final trimmed = entry.word.trim();
+    if (trimmed.toUpperCase().startsWith('HURUF ')) {
+      return trimmed.substring(6).trim();
+    }
+    return trimmed;
+  }
+
+  void _openActions(BuildContext context) {
+    final text = _cleanText;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(entry.word, style: AppText.heading),
+              subtitle: Text(
+                '${formatDateTime(entry.time, separator: ' · ')} · ${entry.confidence}%',
+                style: AppText.caption,
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.open_in_full_rounded),
+              title: const Text('Tampilkan layar penuh'),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => FullscreenDisplayScreen(text: text),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: const Text('Salin teks'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await Clipboard.setData(ClipboardData(text: text));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: Text('"$text" disalin.')));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.translate_rounded),
+              title: const Text('Lihat di Teks ke Isyarat'),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => TextToSignScreen(initialQuery: text),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dismissible(
@@ -234,14 +341,30 @@ class _HistoryTile extends StatelessWidget {
           color: AppColors.danger,
         ),
       ),
-      onDismissed: (_) {
-        AppData.instance.removeHistory(entry.id);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Riwayat dihapus')));
+      onDismissed: (_) async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await AppData.instance.removeHistory(entry.id);
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text('Riwayat dihapus')));
+        } catch (error) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  error is AppDataException
+                      ? error.message
+                      : 'Gagal menghapus riwayat.',
+                ),
+              ),
+            );
+        }
       },
       child: AppCard(
         padding: const EdgeInsets.all(AppSpacing.md),
+        onTap: () => _openActions(context),
         child: Row(
           children: [
             RingThumb(label: wordMonogram(entry.word)),

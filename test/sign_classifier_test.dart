@@ -87,7 +87,7 @@ void main() {
       expect(classifier.classify(different), isNull);
     });
 
-    test('sampel bertahan setelah dimuat ulang', () async {
+    test('sampel bertahan setelah dimuat ulang dan bisa ditambah lagi', () async {
       final preferences = await SharedPreferences.getInstance();
       final first = LocalSampleClassifier(preferences: preferences);
       await first.load();
@@ -97,6 +97,25 @@ void main() {
       await second.load();
       expect(second.totalSamples, 1);
       expect(second.classify(hand())?.label, 'B');
+
+      // Regresi: daftar yang dimuat dari JSON harus growable agar addSample tidak crash.
+      await second.addSample('B', hand(offset: 0.1));
+      expect(second.sampleCounts['B'], 2);
+    });
+
+    test('removeSamplesFor hanya menghapus huruf yang dipilih', () async {
+      final classifier = LocalSampleClassifier(
+        preferences: await SharedPreferences.getInstance(),
+      );
+      await classifier.load();
+      await classifier.addSample('A', hand());
+      await classifier.addSample('B', hand(scale: 1.5));
+
+      await classifier.removeSamplesFor('A');
+
+      expect(classifier.sampleCounts['A'], isNull);
+      expect(classifier.sampleCounts['B'], 1);
+      expect(classifier.totalSamples, 1);
     });
 
     test('clearSamples mengosongkan penyimpanan', () async {
@@ -108,6 +127,72 @@ void main() {
       await classifier.clearSamples();
       expect(classifier.totalSamples, 0);
       expect(classifier.isReady, isFalse);
+    });
+
+    test('multiHandFeatures menghasilkan 126 angka untuk 1 atau 2 tangan', () {
+      final single = multiHandFeatures([hand()]);
+      final two = multiHandFeatures([hand(), hand(offset: 0.35)]);
+      expect(single, hasLength(126));
+      expect(two, hasLength(126));
+      // 1 tangan memadkan 63 elemen terakhir menjadi 0.
+      expect(single.sublist(63).every((v) => v == 0.0), isTrue);
+      // Urutan 2 tangan invarian terhadap urutan input.
+      final reversed = multiHandFeatures([hand(offset: 0.35), hand()]);
+      for (var i = 0; i < two.length; i++) {
+        expect(reversed[i], closeTo(two[i], 1e-9));
+      }
+    });
+
+    test('classifyHands membedakan sampel 1 tangan dan 2 tangan', () async {
+      final classifier = LocalSampleClassifier(
+        preferences: await SharedPreferences.getInstance(),
+      );
+      await classifier.load();
+      final left = hand(offset: 0.1);
+      final right = hand(offset: 0.6);
+
+      await classifier.addHandsSample('C', [left]);
+      await classifier.addHandsSample('A', [left, right]);
+
+      expect(classifier.classifyHands([left])?.label, 'C');
+      expect(classifier.classifyHands([right, left])?.label, 'A');
+    });
+  });
+
+  group('MotionSampleClassifier', () {
+    List<List<List<HandLandmark>>> movingClip({required bool reverse}) {
+      return List.generate(10, (i) {
+        final t = reverse ? (9 - i) : i;
+        return [hand(offset: 0.1 + t * 0.04)];
+      });
+    }
+
+    test('clipMotionSpan membedakan tangan diam dan bergerak', () {
+      final still = List.generate(8, (_) => [hand(offset: 0.2)]);
+      final moved = movingClip(reverse: false);
+
+      expect(clipMotionSpan(still), closeTo(0.0, 1e-6));
+      expect(clipMotionSpan(moved), greaterThan(1.0));
+    });
+
+    test('mengenali gerakan seperti J dan kata kustom serta bertahan setelah muat ulang', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final first = MotionSampleClassifier(preferences: prefs);
+      await first.load();
+      await first.addMotionSample('J', movingClip(reverse: false));
+      await first.addMotionSample('Terima Kasih', movingClip(reverse: true));
+
+      final second = MotionSampleClassifier(preferences: prefs);
+      await second.load();
+      expect(second.totalSamples, 2);
+
+      final jPred = second.classifyMotion(movingClip(reverse: false));
+      expect(jPred?.label, 'J');
+      expect(jPred?.isMotion, isTrue);
+
+      final wordPred = second.classifyMotion(movingClip(reverse: true));
+      expect(wordPred?.label, 'Terima Kasih');
+      expect(wordPred?.isMotion, isTrue);
     });
   });
 }
